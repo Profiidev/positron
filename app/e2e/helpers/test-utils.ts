@@ -167,6 +167,16 @@ export const waitForAppReady = async (timeout = 15_000): Promise<void> => {
 
 /** Hard-reloads the webview and waits for the SPA to come back up. */
 export const reloadApp = async (): Promise<void> => {
+  if (isMobile()) {
+    // The emulator's Android System WebView intermittently aborts the whole app
+    // process on `location.reload()` ("Detected dangling raw_ptr", SIGTRAP in
+    // Chrome_IOThread). Relaunch the process instead, keeping app data: the Rust
+    // store saves to disk on every write, so the reloaded state is the same.
+    await restartAndroidApp(WEBDRIVER_PORT, false);
+    await browser.reloadSession();
+    await waitForAppReady();
+    return;
+  }
   // Defer the reload so `execute` returns before the page tears down. A reload
   // inside the evaluated script races the Android WebView's result callback and
   // can take the app's WebDriver server down (UND_ERR_SOCKET on every request).
