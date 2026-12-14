@@ -138,10 +138,15 @@ const resetAppData = (): void => {
  * reusing the running instance. The caller must follow this with
  * `browser.reloadSession()` to bind WebDriver to the new app process.
  */
-export const restartAndroidApp = async (port = 4445): Promise<void> => {
+export const restartAndroidApp = async (
+  port = 4445,
+  clearData = true
+): Promise<void> => {
   stopAndroidApp();
   stopAndroidBrowser();
-  resetAppData();
+  if (clearData) {
+    resetAppData();
+  }
   startAndroidApp();
   await waitForServer(port);
 };
