@@ -2629,6 +2629,31 @@ export type GetApodImageErrors = {
   '5XX': unknown;
 };
 
+export type GetDailyRandomApodData = {
+  body?: never;
+  path?: never;
+  query?: never;
+  url: '/api/services/apod/random/daily/info';
+};
+
+export type GetDailyRandomApodErrors = {
+  /**
+   * An error occurred
+   */
+  '4XX': unknown;
+  /**
+   * An error occurred
+   */
+  '5XX': unknown;
+};
+
+export type GetDailyRandomApodResponses = {
+  200: ApodInfo;
+};
+
+export type GetDailyRandomApodResponse =
+  GetDailyRandomApodResponses[keyof GetDailyRandomApodResponses];
+
 export type AuthorizeConfirmData = {
   body?: never;
   path?: never;

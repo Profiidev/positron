@@ -110,6 +110,9 @@ import type {
   GetApodImageInfoData,
   GetApodImageInfoErrors,
   GetApodImageInfoResponses,
+  GetDailyRandomApodData,
+  GetDailyRandomApodErrors,
+  GetDailyRandomApodResponses,
   GetMailSettingsData,
   GetMailSettingsErrors,
   GetMailSettingsResponses,
@@ -1220,6 +1223,19 @@ export const getApodImage = <ThrowOnError extends boolean = false>(
     url: '/api/services/apod/get_image',
     ...options
   });
+
+export const getDailyRandomApod = <ThrowOnError extends boolean = false>(
+  options?: Options<GetDailyRandomApodData, ThrowOnError>
+): RequestResult<
+  GetDailyRandomApodResponses,
+  GetDailyRandomApodErrors,
+  ThrowOnError
+> =>
+  (options?.client ?? client).get<
+    GetDailyRandomApodResponses,
+    GetDailyRandomApodErrors,
+    ThrowOnError
+  >({ url: '/api/services/apod/random/daily/info', ...options });
 
 export const authorizeConfirm = <ThrowOnError extends boolean = false>(
   options: Options<AuthorizeConfirmData, ThrowOnError>

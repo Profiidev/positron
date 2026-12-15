@@ -7,6 +7,7 @@ import PolicyCreate from '#routes/oauth-policy/create/+page.svelte';
 import ScopeCreate from '#routes/oauth-scope/create/+page.svelte';
 import UserCreate from '#routes/users/create/+page.svelte';
 import ApodDate from '#routes/apod/[date]/+page.svelte';
+import ApodRandom from '#routes/apod/random/+page.svelte';
 
 const pr = async <T>(v: T) => Promise.resolve(v);
 
@@ -44,5 +45,21 @@ describe('apod [date] page mounts', () => {
 
   it('renders when the image is unavailable', () => {
     mounts(ApodDate, { apodInfo: pr(null), date: '2024-01-02' });
+  });
+});
+
+describe('apod random page mounts', () => {
+  it('renders with the daily pick', () => {
+    mounts(ApodRandom, {
+      apodInfo: pr({
+        date: '2024-01-02T00:00:00Z',
+        title: 'Galaxy',
+        user: { id: 'u', name: 'User' }
+      })
+    });
+  });
+
+  it('renders when nothing is selected', () => {
+    mounts(ApodRandom, { apodInfo: pr(null) });
   });
 });

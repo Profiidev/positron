@@ -48,6 +48,40 @@ test.describe('apod today', () => {
   });
 });
 
+test.describe('apod random of the day', () => {
+  test('switches from today to the random tab', async ({ page }) => {
+    await gotoReady(page, '/apod');
+    await page.getByRole('tab', { name: 'Random' }).click();
+
+    await expect(page).toHaveURL(/\/apod\/random/);
+  });
+
+  test('shows the daily pick with a link to its date', async ({ page }) => {
+    await gotoReady(page, '/apod/random');
+
+    await expect(page.getByText('Spiral Galaxy')).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Open' })).toHaveAttribute(
+      'href',
+      '/apod/2024-01-02'
+    );
+    await expectNoHorizontalOverflow(page);
+  });
+
+  test('switches from random to the library tab', async ({ page }) => {
+    await gotoReady(page, '/apod/random');
+    await page.getByRole('tab', { name: 'Library' }).click();
+
+    await expect(page).toHaveURL(/\/apod\/list/);
+  });
+
+  test('shows an empty state with no images', async ({ context, page }) => {
+    await setupSession(context, 'empty');
+    await gotoReady(page, '/apod/random');
+
+    await expect(page.getByText('No APODs selected')).toBeVisible();
+  });
+});
+
 test.describe('apod library', () => {
   test('lists the selected images', async ({ page, context }) => {
     await setupSession(context);

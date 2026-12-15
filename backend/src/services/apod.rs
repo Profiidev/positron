@@ -13,7 +13,7 @@ use centaurus::{
   eyre::Context,
   storage::FileStorage,
 };
-use chrono::{DateTime, NaiveDate, Utc};
+use chrono::{DateTime, Datelike, NaiveDate, NaiveTime, Utc};
 use entity::apod;
 use http::StatusCode;
 use image::{ImageFormat, imageops::FilterType};
@@ -44,6 +44,11 @@ pub fn router() -> ApiRouter {
       get_with(get_image, |op| op.id("getApodImage")),
     )
     .route("/random", get(random))
+    .route("/random/daily", get(random_daily))
+    .api_route(
+      "/random/daily/info",
+      get_with(random_daily_info, |op| op.id("getDailyRandomApod")),
+    )
 }
 
 #[derive(Serialize, JsonSchema)]
@@ -211,6 +216,43 @@ async fn random(s3: FileStorage, db: Connection) -> Result<Body> {
   let image = s3.apod().download(&format!("{file_name}.webp")).await?;
 
   Ok(image)
+}
+
+/// Index of the entry picked for `day`; same input, same pick for the whole UTC day.
+fn daily_index(len: usize, day: NaiveDate) -> usize {
+  // splitmix64 finalizer: own hash so the pick never changes with a dependency bump
+  let mut x = (day.num_days_from_ce() as u64).wrapping_add(0x9E37_79B9_7F4A_7C15);
+  x = (x ^ (x >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
+  x = (x ^ (x >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
+  x ^= x >> 31;
+  (x % len as u64) as usize
+}
+
+/// shortcut: pick shifts mid-day if an APOD gets (de)selected that day, persist the pick if that matters.
+async fn daily_choice(db: &Connection) -> Result<ApodInfo> {
+  let mut list = db.apod().list().await?;
+  if list.is_empty() {
+    bail!(GONE, "No APOD images available");
+  }
+  list.sort_unstable_by_key(|apod| apod.date);
+  let apod = list.swap_remove(daily_index(list.len(), Utc::now().date_naive()));
+
+  Ok(ApodInfo {
+    title: apod.title,
+    date: apod.date.and_time(NaiveTime::MIN).and_utc(),
+    user: apod.user,
+  })
+}
+
+#[instrument(skip(s3, db))]
+async fn random_daily(s3: FileStorage, db: Connection) -> Result<Body> {
+  let choice = daily_choice(&db).await?;
+  let file_name = choice.date.format("%Y-%m-%d").to_string();
+  s3.apod().download(&format!("{file_name}.webp")).await
+}
+
+async fn random_daily_info(_auth: JwtAuth<ApodList>, db: Connection) -> Result<Json<ApodInfo>> {
+  Ok(Json(daily_choice(&db).await?))
 }
 
 #[cfg(test)]
@@ -396,5 +438,86 @@ mod test {
     let body = body_json(resp).await;
     assert_eq!(body["title"], "Galaxy");
     assert_eq!(body["user"]["id"], user.to_string());
+  }
+
+  #[test]
+  fn daily_index_is_stable_in_range_and_varies_by_day() {
+    for len in 1..20 {
+      for day in 1..=31 {
+        let i = super::daily_index(len, date(day));
+        assert!(i < len);
+        assert_eq!(i, super::daily_index(len, date(day)));
+      }
+    }
+    let picks = (1..=31)
+      .map(|day| super::daily_index(10, date(day)))
+      .collect::<std::collections::HashSet<_>>();
+    assert!(picks.len() > 1, "pick must change across days");
+  }
+
+  fn daily_app(db: Connection, jwt: JwtState) -> Router {
+    Router::new()
+      .route("/random/daily/info", get(super::random_daily_info))
+      .layer(Extension(jwt))
+      .layer(Extension(db))
+  }
+
+  async fn get_daily_info(app: Router, cookie: &str) -> axum::response::Response {
+    app
+      .oneshot(
+        Request::builder()
+          .uri("/random/daily/info")
+          .header(header::COOKIE, cookie)
+          .body(Body::empty())
+          .unwrap(),
+      )
+      .await
+      .unwrap()
+  }
+
+  #[tokio::test]
+  async fn random_daily_info_picks_selected_apod_stably() {
+    let db = test_db().await;
+    let jwt = auth_state(&db).await;
+    let user = insert_user(&db, "u", "u@x.com").await;
+    grant_permissions(&db, user, &["apod:list"]).await;
+    let cookie = auth_cookie(&db, &jwt, user).await;
+    create_apod(&db, date(1), None).await; // unselected -> never picked
+    for day in 2..=5 {
+      create_apod(&db, date(day), Some(user)).await;
+    }
+
+    let resp = get_daily_info(daily_app(db.clone(), jwt.clone()), &cookie).await;
+    assert_eq!(resp.status(), StatusCode::OK);
+    let first = body_json(resp).await;
+    assert_ne!(first["date"], "2024-01-01T00:00:00Z");
+    assert_eq!(first["user"]["id"], user.to_string());
+
+    let again = body_json(get_daily_info(daily_app(db, jwt), &cookie).await).await;
+    assert_eq!(first, again);
+  }
+
+  #[tokio::test]
+  async fn random_daily_info_without_selected_is_gone() {
+    let db = test_db().await;
+    let jwt = auth_state(&db).await;
+    let user = insert_user(&db, "u", "u@x.com").await;
+    grant_permissions(&db, user, &["apod:list"]).await;
+    let cookie = auth_cookie(&db, &jwt, user).await;
+    create_apod(&db, date(1), None).await;
+
+    let resp = get_daily_info(daily_app(db, jwt), &cookie).await;
+    assert_eq!(resp.status(), StatusCode::GONE);
+  }
+
+  #[tokio::test]
+  async fn random_daily_info_requires_apod_list_permission() {
+    let db = test_db().await;
+    let jwt = auth_state(&db).await;
+    let user = insert_user(&db, "u", "u@x.com").await;
+    let cookie = auth_cookie(&db, &jwt, user).await;
+
+    let resp = get_daily_info(daily_app(db, jwt), &cookie).await;
+    assert_eq!(resp.status(), StatusCode::FORBIDDEN);
   }
 }
