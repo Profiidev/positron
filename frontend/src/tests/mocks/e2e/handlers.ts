@@ -90,6 +90,11 @@ export const handlers = [
   ),
   gen.handleListApod(({ cookies }) => j(data.apodList[scn(cookies)])),
   gen.handleGetApodImageInfo(() => j(data.apodImageInfo)),
+  gen.handleGetDailyRandomApod(({ cookies }) =>
+    scn(cookies) === 'empty'
+      ? (new HttpResponse(null, { status: 410 }) as never)
+      : j(data.apodList.default[0])
+  ),
 
   // Simple lists used by detail/create pages.
   gen.handleListGroupsSimple(({ cookies }) =>

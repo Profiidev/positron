@@ -67,12 +67,13 @@
 <Tabs.Root
   value="today"
   class="max-h-screen grow p-4"
-  onValueChange={() => {
-    goto('/apod/list');
+  onValueChange={(value) => {
+    goto(value === 'random' ? '/apod/random' : '/apod/list');
   }}
 >
   <Tabs.List class="ml-10 w-fit md:ml-0">
     <Tabs.Trigger value="today">Today</Tabs.Trigger>
+    <Tabs.Trigger value="random">Random</Tabs.Trigger>
     <Tabs.Trigger value="library">Library</Tabs.Trigger>
   </Tabs.List>
   <Tabs.Content value="today" class="min-h-0 grow">

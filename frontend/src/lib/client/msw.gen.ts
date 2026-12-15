@@ -69,6 +69,7 @@ import type {
   FinishRegistrationData,
   GetApodImageInfoData,
   GetApodImageInfoResponses,
+  GetDailyRandomApodResponses,
   GetMailSettingsResponses,
   GetOidcSettingsResponses,
   GroupInfoResponses,
@@ -2500,6 +2501,42 @@ export function handleGetApodImage(
   );
 }
 
+export type HandleGetDailyRandomApodResponse = {
+  body: GetDailyRandomApodResponses[200];
+  status?: 200;
+};
+
+/**
+ * Handler for the `GET /api/services/apod/random/daily/info` operation.
+ */
+export function handleGetDailyRandomApod(
+  response?:
+    | HandleGetDailyRandomApodResponse
+    | HttpResponseResolver<never, never>,
+  options?: RequestHandlerOptions
+): HttpHandler {
+  return http.get<never, never>(
+    `${options?.baseUrl ?? '*'}/api/services/apod/random/daily/info`,
+    (info) => {
+      if (typeof response === 'function') {
+        return response(info);
+      }
+      const body = response?.body;
+      if (body !== undefined) {
+        return HttpResponse.json(body, { status: response?.status ?? 200 });
+      }
+      if (options?.responseFallback === 'passthrough') {
+        return;
+      }
+      return new Response('Not Implemented', {
+        status: 501,
+        statusText: 'Not Implemented'
+      });
+    },
+    options
+  );
+}
+
 export type HandleAuthorizeConfirmResponse = {
   body: AuthorizeConfirmResponses[200];
   status?: 200;
@@ -4338,6 +4375,10 @@ export type MswHandlerFactories = {
    */
   getApodImage: typeof handleGetApodImage;
   /**
+   * Handler for the `GET /api/services/apod/random/daily/info` operation.
+   */
+  getDailyRandomApod: typeof handleGetDailyRandomApod;
+  /**
    * Handler for the `POST /api/oauth/authorize_confirm` operation.
    */
   authorizeConfirm: typeof handleAuthorizeConfirm;
@@ -4590,6 +4631,7 @@ export function createMswHandlers(
     setGoodApod: wrap(handleSetGoodApod),
     getApodImageInfo: wrap(handleGetApodImageInfo),
     getApodImage: wrap(handleGetApodImage),
+    getDailyRandomApod: wrap(handleGetDailyRandomApod),
     authorizeConfirm: wrap(handleAuthorizeConfirm),
     deleteOauthClient: wrap(handleDeleteOauthClient),
     listOauthClients: wrap(handleListOauthClients),
@@ -4642,6 +4684,7 @@ export function createMswHandlers(
     }
     const overrides = options.pick ?? {};
     return [
+      invoke(pick.getDailyRandomApod, overrides.getDailyRandomApod),
       invoke(pick.shareNotePublic, overrides.shareNotePublic),
       invoke(pick.finishAuthentication, overrides.finishAuthentication),
       invoke(pick.avatarById, overrides.avatarById),

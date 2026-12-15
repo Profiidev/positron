@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { load as datePageLoad } from '#routes/apod/[date]/+page.ts';
 import { load as listPageLoad } from '#routes/apod/list/+page.ts';
+import { load as randomPageLoad } from '#routes/apod/random/+page.ts';
 import { load as redirectLoad } from '#routes/apod/+page.server.ts';
 import { catchRedirect, jsonFetch, runLoad } from '#test_helpers/load.ts';
 
@@ -48,5 +49,23 @@ describe('apod/list/+page.ts load', () => {
       ev({ fetch: jsonFetch([{ id: 1 }]) })
     );
     await expect(result.apodList).resolves.toEqual([{ id: 1 }]);
+  });
+});
+
+describe('apod/random/+page.ts load', () => {
+  it('resolves the daily random apod info', async () => {
+    const result = await runLoad(
+      randomPageLoad,
+      ev({ fetch: jsonFetch({ title: 'Galaxy' }) })
+    );
+    await expect(result.apodInfo).resolves.toMatchObject({ title: 'Galaxy' });
+  });
+
+  it('resolves to null when no apod is selected (410)', async () => {
+    const result = await runLoad(
+      randomPageLoad,
+      ev({ fetch: jsonFetch({ title: 'x' }, 410) })
+    );
+    await expect(result.apodInfo).resolves.toBeNull();
   });
 });

@@ -26,12 +26,17 @@
 <Tabs.Root
   value="library"
   class="flex max-h-screen grow p-4"
-  onValueChange={() => {
-    goto(`/apod/${new Date().toISOString().split('T')[0]}`);
+  onValueChange={(value) => {
+    goto(
+      value === 'random'
+        ? '/apod/random'
+        : `/apod/${new Date().toISOString().split('T')[0]}`
+    );
   }}
 >
   <Tabs.List class="ml-10 w-fit md:ml-0">
     <Tabs.Trigger value="today">Today</Tabs.Trigger>
+    <Tabs.Trigger value="random">Random</Tabs.Trigger>
     <Tabs.Trigger value="library">Library</Tabs.Trigger>
   </Tabs.List>
   <Tabs.Content value="library" class="min-h-0 flex-1">

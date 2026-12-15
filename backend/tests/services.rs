@@ -23,6 +23,40 @@ async fn apod_random_without_images_is_gone() {
 }
 
 #[tokio::test]
+async fn apod_random_daily_without_images_is_gone() {
+  let (server, _) = TestServer::start_with_admin().await;
+
+  assert_eq!(
+    server.get("/services/apod/random/daily").await.status(),
+    StatusCode::GONE
+  );
+  assert_eq!(
+    server
+      .get("/services/apod/random/daily/info")
+      .await
+      .status(),
+    StatusCode::GONE
+  );
+}
+
+#[tokio::test]
+async fn apod_random_daily_image_is_public_info_is_not() {
+  let server = TestServer::start().await;
+  // public image route reaches the handler (no images -> GONE), info needs auth
+  assert_eq!(
+    server.get("/services/apod/random/daily").await.status(),
+    StatusCode::GONE
+  );
+  assert!(
+    !server
+      .get("/services/apod/random/daily/info")
+      .await
+      .status()
+      .is_success()
+  );
+}
+
+#[tokio::test]
 async fn apod_set_good_for_unknown_date_errors() {
   let (server, _) = TestServer::start_with_admin().await;
 
