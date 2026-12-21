@@ -92,7 +92,4 @@ base64 = "=0.23.1"
 rsa = { version = "=0.10.0", features = ["pkcs1v15"] }
 uuid = { version = "=1.29.3", features = ["v4"] }
 totp-rs = { version = "=6.0.0", features = ["gen_secret", "otpauth"] }
-testcontainers-modules = { version = "=0.15.0", features = [
-  "k3s",
-  "postgres"
-] }
+testcontainers-modules = { version = "=0.15.0", features = ["k3s", "postgres"] }
