@@ -132,6 +132,11 @@ pub struct SecretTarget {
   pub client_id_key: String,
   #[serde(default = "default_secret_key")]
   pub client_secret_key: String,
+  /// Additional keys filled with a random value of 32 characters, e.g. for a
+  /// cookie secret. Existing values are never changed.
+  #[serde(default)]
+  #[schemars(inner(regex(pattern = r"^[-._a-zA-Z0-9]+$")))]
+  pub generate: Vec<String>,
   /// Additional labels of the Secret.
   #[serde(default)]
   pub labels: BTreeMap<String, String>,
@@ -143,6 +148,7 @@ impl Default for SecretTarget {
       name: None,
       client_id_key: default_id_key(),
       client_secret_key: default_secret_key(),
+      generate: Vec::new(),
       labels: BTreeMap::new(),
     }
   }

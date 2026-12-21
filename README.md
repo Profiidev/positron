@@ -176,6 +176,10 @@ kubectl get oauthclients -A          # READY and REASON show the result
   minutes, or immediately if the `OAuthClient` changes. The Secret is deleted
   together with its `OAuthClient`. A Secret that already exists is only used
   with the annotation `positron.profidev.io/client: <OAuthClient name>`.
+- **Other random secrets** of an app, like a cookie secret, can be stored in the
+  same Secret: list their keys in `secret.generate` of the `OAuthClient`.
+  Existing values are never changed, and keys you remove from the list stay in
+  the Secret. Deleting the Secret generates all of them again.
 
 > [!WARNING]
 > Positron does not check who created a resource. Everyone who may create or

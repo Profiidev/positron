@@ -26,6 +26,13 @@ pub async fn ensure(client: &Client, cr: &OAuthClient, id: Uuid) -> SyncResult<O
       "clientIdKey and clientSecretKey must differ".into(),
     ));
   }
+  if target.generate.contains(&target.client_id_key)
+    || target.generate.contains(&target.client_secret_key)
+  {
+    return Err(SyncError::Invalid(
+      "generate must not contain clientIdKey or clientSecretKey".into(),
+    ));
+  }
 
   let namespace = cr.namespace().unwrap_or_default();
   let api: Api<Secret> = Api::namespaced(client.clone(), &namespace);
@@ -37,6 +44,9 @@ pub async fn ensure(client: &Client, cr: &OAuthClient, id: Uuid) -> SyncResult<O
     let mut data = BTreeMap::from([(target.client_id_key.clone(), id)]);
     if let Some(secret) = &secret {
       data.insert(target.client_secret_key.clone(), secret.clone());
+    }
+    for key in &target.generate {
+      data.insert(key.clone(), generate_secret());
     }
 
     // fails if another instance created it in the meantime, the retry then uses that one
@@ -89,6 +99,13 @@ pub async fn ensure(client: &Client, cr: &OAuthClient, id: Uuid) -> SyncResult<O
       Some(secret)
     }
   };
+  for key in &target.generate {
+    // own values may be binary, so do not use `value` here
+    let current = existing.data.as_ref().and_then(|data| data.get(key));
+    if current.is_none_or(|value| value.0.is_empty()) {
+      data.insert(key, generate_secret());
+    }
+  }
   let labels_missing = target
     .labels
     .iter()
