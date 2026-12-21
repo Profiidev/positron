@@ -253,6 +253,14 @@ async fn k8s_client_secrets_and_validation() {
   let secret = cluster.secret("app", "client-secret").await.unwrap();
   assert_eq!(secret, "known-secret");
 
+  // rejected by the controller, the Secret is left alone
+  let mut reserved = spec("App");
+  reserved["secret"] = json!({ "generate": ["client-secret"] });
+  cluster.apply("OAuthClient", "app", reserved).await;
+  cluster.wait_reason("OAuthClient", "app", "Invalid").await;
+  let secret = cluster.secret("app", "client-secret").await.unwrap();
+  assert_eq!(secret, "known-secret");
+
   let mut public = spec("Public");
   public["confidential"] = json!(false);
   public["secret"] = json!({ "labels": { "app.kubernetes.io/part-of": "argocd" } });
@@ -267,10 +275,14 @@ async fn k8s_client_secrets_and_validation() {
   assert_eq!(client["confidential"], false);
 
   // rejected by the API server
+  let mut bad_key = spec("Public");
+  bad_key["confidential"] = json!(false);
+  bad_key["secret"] = json!({ "generate": ["not a key"] });
   let mut confidential = spec("Public");
   confidential["confidential"] = json!(true);
   for invalid in [
     object("OAuthClient", "public", confidential),
+    object("OAuthClient", "public", bad_key),
     object("OAuthClientAccess", "none", json!({ "client": "App" })),
     object(
       "OAuthClientAccess",
@@ -298,6 +310,64 @@ async fn k8s_client_secrets_and_validation() {
   cluster
     .wait_reason("OAuthClient", "invalid", "Invalid")
     .await;
+}
+
+#[tokio::test]
+async fn k8s_generated_secret_keys() {
+  let _server = TestServer::start_k8s().await;
+  let cluster = Cluster::connect().await;
+  let spec = |generate: Value| {
+    json!({
+      "name": "App",
+      "redirectUri": "https://app.example.com/cb",
+      "secret": { "generate": generate },
+    })
+  };
+
+  // created together with the credentials
+  cluster
+    .apply("OAuthClient", "app", spec(json!(["cookie"])))
+    .await;
+  cluster.ready("OAuthClient", "app").await;
+  let client_secret = cluster.secret("app", "client-secret").await.unwrap();
+  let cookie = cluster.secret("app", "cookie").await.unwrap();
+  assert_eq!(cookie.len(), 32);
+  assert_ne!(cookie, client_secret);
+
+  // a new key is added to the existing Secret, everything else is kept
+  cluster
+    .apply("OAuthClient", "app", spec(json!(["cookie", "session.key"])))
+    .await;
+  cluster.ready("OAuthClient", "app").await;
+  let session = cluster.secret("app", "session.key").await.unwrap();
+  assert_eq!(session.len(), 32);
+  assert_ne!(session, cookie);
+  assert_eq!(cluster.secret("app", "cookie").await.unwrap(), cookie);
+  let secret = cluster.secret("app", "client-secret").await.unwrap();
+  assert_eq!(secret, client_secret);
+
+  // own values are kept even if they are binary, removed values are generated again
+  let patch = json!({ "data": { "cookie": null, "session.key": "/w==" } });
+  cluster
+    .secrets()
+    .patch("app", &PatchParams::default(), &Patch::Merge(patch))
+    .await
+    .unwrap();
+  cluster.touch("OAuthClient", "app").await;
+  eventually("the removed key is generated again", async || {
+    let new = cluster.secret("app", "cookie").await;
+    new.is_some_and(|new| new.len() == 32 && new != cookie)
+  })
+  .await;
+  let data = cluster.secrets().get("app").await.unwrap().data.unwrap();
+  assert_eq!(data["session.key"].0, [0xff]);
+
+  // keys that are no longer listed stay, an app may still use them
+  cluster.apply("OAuthClient", "app", spec(json!([]))).await;
+  cluster.ready("OAuthClient", "app").await;
+  assert!(cluster.secret("app", "cookie").await.is_some());
+  let secret = cluster.secret("app", "client-secret").await.unwrap();
+  assert_eq!(secret, client_secret);
 }
 
 #[tokio::test]
