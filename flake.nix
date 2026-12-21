@@ -27,7 +27,7 @@
         pkgs:
         pkgs.rustPlatform.buildRustPackage rec {
           pname = "positron";
-          version = "0.3.8";
+          version = "0.4.0";
 
           src = ./.;
 
@@ -61,7 +61,7 @@
             aws-lc
           ];
 
-          cargoHash = "sha256-Mf+7PeYU8eoOehQLqHNlR5XYFxRGThaRlta027sP4eA=";
+          cargoHash = "sha256-6ln9SQl2pUfYlyVMFvQux0M+wO2+4XmBpGwLMAGuEPM=";
 
           # Compile fails due to perl missing
           doCheck = false;
