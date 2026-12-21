@@ -250,6 +250,33 @@ export type MailSettingsResponse = {
   settings: MailSettings;
 };
 
+export const ManagedKind = {
+  GROUP: 'Group',
+  GROUP_MEMBERSHIP: 'GroupMembership',
+  O_AUTH_POLICY: 'OAuthPolicy',
+  O_AUTH_SCOPE: 'OAuthScope',
+  O_AUTH_CLIENT: 'OAuthClient',
+  O_AUTH_CLIENT_ACCESS: 'OAuthClientAccess'
+} as const;
+
+export type ManagedKind = (typeof ManagedKind)[keyof typeof ManagedKind];
+
+export type ManagedResource = {
+  /**
+   * Fields that can not be changed, named like in the edit requests.
+   */
+  fields: Array<string>;
+  /**
+   * Id of the object. For links the id of the group or OAuth client.
+   */
+  id: string;
+  kind: ManagedKind;
+  /**
+   * Only set for links: id of the linked user or group.
+   */
+  member_id?: string | null;
+};
+
 export type NoteCreateReq = {
   title: string;
 };
@@ -3945,3 +3972,28 @@ export type GetNoteSnapshotContentErrors = {
    */
   '5XX': unknown;
 };
+
+export type ListManagedResourcesData = {
+  body?: never;
+  path?: never;
+  query?: never;
+  url: '/api/k8s';
+};
+
+export type ListManagedResourcesErrors = {
+  /**
+   * An error occurred
+   */
+  '4XX': unknown;
+  /**
+   * An error occurred
+   */
+  '5XX': unknown;
+};
+
+export type ListManagedResourcesResponses = {
+  200: Array<ManagedResource>;
+};
+
+export type ListManagedResourcesResponse =
+  ListManagedResourcesResponses[keyof ListManagedResourcesResponses];

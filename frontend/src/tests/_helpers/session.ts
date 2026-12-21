@@ -80,3 +80,12 @@ export const seedMailInactive = async (context: BrowserContext) => {
   await context.addCookies([{ name: 'mock_mail', url: URL, value: 'off' }]);
   await seedDocumentCookie(context, 'mock_mail=off');
 };
+
+/**
+ * Seeds the `mock_k8s=on` cookie so some objects and links are reported as
+ * managed by Kubernetes (see `managedOf`).
+ */
+export const seedManaged = async (context: BrowserContext) => {
+  await context.addCookies([{ name: 'mock_k8s', url: URL, value: 'on' }]);
+  await seedDocumentCookie(context, 'mock_k8s=on');
+};

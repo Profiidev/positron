@@ -1,3 +1,5 @@
+use std::collections::BTreeSet;
+
 use aide::axum::{
   ApiRouter,
   routing::{delete_with, get_with, post_with, put_with},
@@ -13,6 +15,7 @@ use crate::{
     DBTrait,
     oauth::{oauth_policy::SimpleOAuthPolicyInfo, oauth_scope::OAuthScopeInfo},
   },
+  k8s::ManagedResources,
   oauth_management::DEFAULT_SCOPES,
   utils::{OAuthScopeEdit, OAuthScopeView, UpdateMessage, Updater},
 };
@@ -86,8 +89,11 @@ async fn delete(
   _auth: JwtAuth<OAuthScopeEdit>,
   db: Connection,
   updater: Updater,
+  managed: ManagedResources,
   Json(req): Json<DeleteReq>,
 ) -> Result<()> {
+  managed.check_unmanaged(req.uuid)?;
+
   let Some(scope) = db.oauth_scope().scope_info(req.uuid).await? else {
     bail!(NOT_FOUND, "scope not found");
   };
@@ -116,6 +122,7 @@ async fn edit(
   _auth: JwtAuth<OAuthScopeEdit>,
   db: Connection,
   updater: Updater,
+  managed: ManagedResources,
   Json(req): Json<OAuthScopeEditReq>,
 ) -> Result<()> {
   if db
@@ -141,6 +148,19 @@ async fn edit(
   if DEFAULT_SCOPES.contains(&scope.scope.as_str()) && req.scope != scope.scope {
     bail!(FORBIDDEN, "default scopes cannot be edited");
   }
+
+  let policies: BTreeSet<Uuid> = scope.policies.iter().map(|p| p.uuid).collect();
+  managed.check_fields(
+    req.uuid,
+    &[
+      ("name", scope.name != req.name),
+      ("scope", scope.scope != req.scope),
+      (
+        "policies",
+        policies != req.policies.iter().copied().collect(),
+      ),
+    ],
+  )?;
 
   db.oauth_scope()
     .edit_scope(req.uuid, req.name, req.scope, req.policies)
@@ -196,9 +216,21 @@ mod test {
   use tower::ServiceExt;
   use uuid::Uuid;
 
-  use crate::utils::UpdateMessage;
+  use crate::{
+    k8s::{ManagedKind, ManagedResources, test_util::managed},
+    utils::UpdateMessage,
+  };
 
   fn app(db: Connection, jwt: JwtState, upd: Updater<UpdateMessage>) -> Router {
+    managed_app(db, jwt, upd, ManagedResources::default())
+  }
+
+  fn managed_app(
+    db: Connection,
+    jwt: JwtState,
+    upd: Updater<UpdateMessage>,
+    managed: ManagedResources,
+  ) -> Router {
     Router::new()
       .route(
         "/",
@@ -209,6 +241,7 @@ mod test {
       )
       .route("/{uuid}", get(super::info))
       .route("/policies", get(super::simple_policy_list))
+      .layer(Extension(managed))
       .layer(Extension(upd))
       .layer(Extension(jwt))
       .layer(Extension(db))
@@ -432,5 +465,44 @@ mod test {
     assert_eq!(resp.status(), StatusCode::OK);
     let body: Value = body_json(resp).await;
     assert_eq!(body.as_array().unwrap().len(), 1);
+  }
+
+  #[tokio::test]
+  async fn managed_scope_is_locked() {
+    let Setup {
+      db,
+      jwt,
+      upd,
+      cookie,
+    } = setup(&["oauth_scope:edit"]).await;
+    let id = db
+      .oauth_scope()
+      .create_scope("Name".into(), "scp".into(), vec![])
+      .await
+      .unwrap();
+    let managed = managed(ManagedKind::OAuthScope, id, &["name", "scope", "policies"]);
+    let app = managed_app(db, jwt, upd, managed);
+    let send = async |method: &str, changes: Value| {
+      let mut body = json!({ "uuid": id, "name": "Name", "scope": "scp", "policies": [] });
+      let changes = changes.as_object().unwrap().clone();
+      body.as_object_mut().unwrap().extend(changes);
+      let request = request(method, "/", &cookie, Some(body));
+      app.clone().oneshot(request).await.unwrap().status()
+    };
+
+    for locked in [
+      json!({ "name": "New" }),
+      json!({ "scope": "x" }),
+      json!({ "policies": [Uuid::new_v4()] }),
+    ] {
+      assert_eq!(
+        send("PUT", locked.clone()).await,
+        StatusCode::LOCKED,
+        "{locked}"
+      );
+    }
+    // the form always sends all fields
+    assert_eq!(send("PUT", json!({})).await, StatusCode::OK);
+    assert_eq!(send("DELETE", json!({})).await, StatusCode::LOCKED);
   }
 }

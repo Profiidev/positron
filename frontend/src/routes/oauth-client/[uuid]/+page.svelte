@@ -21,6 +21,7 @@
     editOauthClient,
     regenerateSecretOauthClient,
     type OAuthClientInfo,
+    type ManagedResource,
     type SimpleGroupInfo,
     type SimpleOAuthScopeInfo,
     type SimpleUserInfo,
@@ -34,6 +35,13 @@
   import { onMount } from 'svelte';
   import { CopyButton } from '@profidev/pleiades/components/ui-extra/copy-button';
   import FormSwitch from '@profidev/pleiades/components/form/form-switch.svelte';
+  import {
+    isManaged,
+    managedFields,
+    managedLinks,
+    MANAGED_ERROR
+  } from '#lib/k8s.ts';
+  import ManagedNotice from '#lib/components/ManagedNotice.svelte';
 
   const { data } = $props();
 
@@ -91,6 +99,19 @@
       secret = newSecret;
       sessionStorage.removeItem('newSecret');
     }
+  });
+
+  let managed: ManagedResource[] = $state([]);
+
+  let fields = $derived(managedFields(managed, client?.client_id));
+  let links = $derived(
+    managedLinks(managed, 'OAuthClientAccess', client?.client_id)
+  );
+
+  $effect(() => {
+    data.managed.then((d) => {
+      managed = d;
+    });
   });
 
   $effect(() => {
@@ -188,6 +209,8 @@
           error: 'This client name is already in use',
           field: 'name'
         } as const;
+      } else if (res.response?.status === 423) {
+        return { error: MANAGED_ERROR };
       } else {
         return { error: 'Failed to update client' };
       }
@@ -216,7 +239,7 @@
       class="ml-auto cursor-pointer"
       onclick={() => (deleteOpen = true)}
       variant="destructive"
-      disabled={readonly}
+      disabled={readonly || isManaged(managed, client?.client_id)}
     >
       <Trash />
       Delete
@@ -274,6 +297,7 @@
                     variant="destructive"
                     class="cursor-pointer"
                     onclick={() => (regenerateOpen = true)}
+                    disabled={readonly || isManaged(managed, client.client_id)}
                   >
                     <RotateCcw />
                     Regenerate
@@ -285,14 +309,14 @@
                 key="name"
                 label="Client Name"
                 placeholder="Enter client name"
-                disabled={readonly}
+                disabled={readonly || fields.includes('name')}
               />
               <FormInput
                 {...props}
                 key="redirect_uri"
                 label="Default Redirect URI"
                 placeholder="https://example.com/callback"
-                disabled={readonly}
+                disabled={readonly || fields.includes('redirect_uri')}
               />
               <FormTags
                 {...props}
@@ -303,7 +327,8 @@
                   if (!res.success) return undefined;
                   return val;
                 }}
-                disabled={readonly}
+                disabled={readonly ||
+                  fields.includes('additional_redirect_uris')}
                 placeholder="https://example.com/callback"
               />
               {#if client?.confidential}
@@ -311,7 +336,7 @@
                   {...props}
                   key="require_pkce"
                   label="Require PKCE"
-                  disabled={readonly}
+                  disabled={readonly || fields.includes('require_pkce')}
                 />
               {/if}
               <FormSelect
@@ -322,7 +347,7 @@
                   label: scopes.name,
                   value: scopes.uuid
                 })) ?? []}
-                disabled={readonly}
+                disabled={readonly || fields.includes('scope')}
               />
               <FormSelect
                 {...props}
@@ -330,7 +355,8 @@
                 label="User Access"
                 data={users?.map((user) => ({
                   label: user.name,
-                  value: user.id
+                  value: user.id,
+                  disabled: links.includes(user.id)
                 })) || []}
                 disabled={readonly}
               />
@@ -340,7 +366,8 @@
                 label="Group Access"
                 data={groups?.map((group) => ({
                   label: group.name,
-                  value: group.uuid
+                  value: group.uuid,
+                  disabled: links.includes(group.uuid)
                 })) || []}
                 disabled={readonly}
               />
@@ -370,21 +397,26 @@
         isError: boolean;
       })}
         <div class="mt-4 grid w-full grid-cols-1 gap-8 lg:grid-cols-2">
-          <Button
-            class="ml-auto cursor-pointer"
-            type="submit"
-            disabled={isLoading}
-            variant={isError ? 'destructive' : undefined}
-          >
-            {#if isLoading}
-              <Spinner />
-            {:else if isError}
-              <RotateCcw />
-            {:else}
-              <Save />
+          <div class="flex flex-col">
+            {#if fields.length > 0 || links.length > 0}
+              <ManagedNotice />
             {/if}
-            {isError ? 'Retry' : 'Save Changes'}</Button
-          >
+            <Button
+              class="ml-auto cursor-pointer"
+              type="submit"
+              disabled={isLoading}
+              variant={isError ? 'destructive' : undefined}
+            >
+              {#if isLoading}
+                <Spinner />
+              {:else if isError}
+                <RotateCcw />
+              {:else}
+                <Save />
+              {/if}
+              {isError ? 'Retry' : 'Save Changes'}</Button
+            >
+          </div>
         </div>
       {/snippet}
     </BaseForm>

@@ -82,6 +82,7 @@ const handleMessage = (msg: UpdateMessage, user: string) => {
       invalidate('/api/user/management/groups').catch(() => {});
       invalidate('/api/oauth_management/client/groups').catch(() => {});
       invalidate(`/api/oauth_management/policy/groups`).catch(() => {});
+      invalidate('/api/k8s').catch(() => {});
       break;
     }
     case UpdateType.OAuthClient: {
@@ -97,6 +98,7 @@ const handleMessage = (msg: UpdateMessage, user: string) => {
       invalidate('/api/oauth_management/policy').catch(() => {});
       invalidate(`/api/oauth_management/policy/${msg.uuid}`).catch(() => {});
       invalidate(`/api/oauth_management/scope/policies`).catch(() => {});
+      invalidate('/api/k8s').catch(() => {});
       break;
     }
     case UpdateType.Passkey: {

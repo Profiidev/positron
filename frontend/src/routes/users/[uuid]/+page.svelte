@@ -30,6 +30,7 @@
     resetUserAvatar,
     resetUserPassword,
     type DetailUserInfo,
+    type ManagedResource,
     type SimpleGroupInfo
   } from '#lib/client/index.ts';
   import { getEncrypt } from '#lib/backend/auth.svelte.js';
@@ -37,6 +38,8 @@
   import UserAvatar from '#lib/components/UserAvatar.svelte';
   import { Label } from '@profidev/pleiades/components/ui/label';
   import { Input } from '@profidev/pleiades/components/ui/input';
+  import { managedLinks, MANAGED_ERROR } from '#lib/k8s.ts';
+  import ManagedNotice from '#lib/components/ManagedNotice.svelte';
 
   const { data } = $props();
 
@@ -49,6 +52,16 @@
   let userInfo: DetailUserInfo | undefined = $state();
   let groups: SimpleGroupInfo[] = $state([]);
   let form: BaseForm<typeof userSettings> | undefined = $state();
+  let managed: ManagedResource[] = $state([]);
+  let links = $derived(
+    managedLinks(managed, 'GroupMembership', userInfo?.uuid)
+  );
+
+  $effect(() => {
+    data.managed.then((d) => {
+      managed = d;
+    });
+  });
 
   $effect(() => {
     Promise.all([data.user, data.userInfoPromise]).then(([user, res]) => {
@@ -118,6 +131,8 @@
         } as const;
       } else if (res.response?.status === 403) {
         return { error: 'Cannot assign permissions that you do not have' };
+      } else if (res.response?.status === 423) {
+        return { error: MANAGED_ERROR };
       } else {
         return { error: 'Failed to update user' };
       }
@@ -284,7 +299,8 @@
                 disabled={readonly || !allowSpecialEdit}
                 data={groups.map((group) => ({
                   label: group.name,
-                  value: group.uuid
+                  value: group.uuid,
+                  disabled: links.includes(group.uuid)
                 }))}
               />
             </div>
@@ -298,21 +314,26 @@
           isError: boolean;
         })}
           <div class="mt-4 grid w-full grid-cols-1 gap-8 lg:grid-cols-2">
-            <Button
-              class="ml-auto cursor-pointer"
-              type="submit"
-              disabled={isLoading || readonly}
-              variant={isError ? 'destructive' : undefined}
-            >
-              {#if isLoading}
-                <Spinner />
-              {:else if isError}
-                <RotateCcw />
-              {:else}
-                <Save />
+            <div class="flex flex-col">
+              {#if links.length > 0}
+                <ManagedNotice />
               {/if}
-              {isError ? 'Retry' : 'Save Changes'}</Button
-            >
+              <Button
+                class="ml-auto cursor-pointer"
+                type="submit"
+                disabled={isLoading || readonly}
+                variant={isError ? 'destructive' : undefined}
+              >
+                {#if isLoading}
+                  <Spinner />
+                {:else if isError}
+                  <RotateCcw />
+                {:else}
+                  <Save />
+                {/if}
+                {isError ? 'Retry' : 'Save Changes'}</Button
+              >
+            </div>
           </div>
         {/snippet}
       </BaseForm>

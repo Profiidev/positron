@@ -160,9 +160,11 @@ kubectl get oauthclients -A          # READY and REASON show the result
 - **References** use the names from Positron (scopes use the scope, users the
   email). A resource with a missing reference waits for it, so the order does
   not matter.
-- **The resource wins** over changes made in the UI, at the latest after 5
-  minutes. Omitted optional fields are not managed and keep the value from the
-  UI. Members and client access that no resource describes are never touched.
+- **The resource wins**: fields it sets are disabled in the UI, and the API
+  rejects changes to them, deleting the object and regenerating its client
+  secret with `423 Locked`. Changes made with the CLI are reverted within 5
+  minutes. Omitted optional fields are not managed and can be edited in the UI.
+  The same applies to members and client access that no resource describes.
 - **Existing objects** are only taken over with `adopt: true`. Adopting a client
   replaces its secret, unless the Secret already contains the current one.
 - **Deleting** a resource deletes the object in Positron, unless

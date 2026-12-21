@@ -1,3 +1,4 @@
+import type { ManagedResource } from '#lib/client/types.gen.ts';
 import { Permission } from '#lib/permissions.svelte.ts';
 
 /** Scenario name read from the `mock_scenario` cookie (set by the e2e tests). */
@@ -48,6 +49,26 @@ export const publicNoteOf = (cookies: Record<string, string>) =>
   cookies.mock_public === 'edit'
     ? notePublicEditDetails
     : notePublicViewDetails;
+
+/** `mock_k8s=on` marks some objects and links as managed by Kubernetes. */
+export const managedOf = (cookies: Record<string, string>) =>
+  cookies.mock_k8s === 'on' ? managedResources : [];
+
+const managedResources: ManagedResource[] = [
+  { fields: ['name', 'permissions'], id: 'group-staff', kind: 'Group' },
+  {
+    fields: [],
+    id: 'group-admins',
+    kind: 'GroupMembership',
+    member_id: 'user-1'
+  },
+  {
+    fields: ['name', 'redirect_uri', 'scope'],
+    id: 'client-1',
+    kind: 'OAuthClient'
+  },
+  { fields: ['name', 'claim', 'content'], id: 'policy-1', kind: 'OAuthPolicy' }
+];
 
 /** Admin user with every permission, so admin pages render full controls. */
 export const adminUser = {
@@ -366,7 +387,10 @@ export const notePublicEditDetails = {
   can_edit: true
 };
 
-export const simpleUsers = { default: [simpleUser], empty: [] as unknown[] };
+export const simpleUsers = {
+  default: [simpleUser, { id: 'user-2', name: 'Cara User' }],
+  empty: [] as unknown[]
+};
 // The note owner (simpleUser) plus another user, so the note's share control
 // Has someone to share with (the owner is filtered out of the options).
 export const noteUsers = {

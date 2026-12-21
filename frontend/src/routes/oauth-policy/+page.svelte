@@ -11,6 +11,7 @@
   import {
     deleteOAuthPolicy,
     type OAuthPolicyInfo,
+    type ManagedResource,
     type UserInfo
   } from '#lib/client/index.ts';
 
@@ -20,6 +21,7 @@
   let deleteOpen = $state(false);
   let isLoading = $state(false);
   let user: UserInfo | undefined = $state();
+  let managed: ManagedResource[] = $state([]);
 
   let canCreate = $derived(
     user?.permissions.includes(Permission.OAUTH_POLICY_EDIT) ?? false
@@ -28,6 +30,12 @@
   $effect(() => {
     data.user.then((d) => {
       user = d;
+    });
+  });
+
+  $effect(() => {
+    data.managed.then((d) => {
+      managed = d;
     });
   });
 
@@ -92,6 +100,7 @@
     class="mt-4 min-h-0 grow"
     columnData={{
       deletePolicy: startDeletePolicy,
+      managed,
       user
     }}
     searchColumns={['claim', 'content', 'default', 'name', 'uuid']}

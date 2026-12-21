@@ -6,6 +6,7 @@ import {
   listUsersOAuthClient,
   siteUrl
 } from '#lib/client/index.ts';
+import { loadManaged } from '#lib/k8s.ts';
 
 export const load: PageLoad = ({ params, fetch }) => {
   const resPromise = infoOauthClient({
@@ -25,6 +26,7 @@ export const load: PageLoad = ({ params, fetch }) => {
   return {
     clientRes: resPromise,
     groupsPromise,
+    managed: loadManaged(fetch),
     scopesPromise,
     sitePromise,
     usersPromise,

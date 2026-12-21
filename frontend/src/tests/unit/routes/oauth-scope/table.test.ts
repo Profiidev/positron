@@ -44,4 +44,17 @@ describe('oauth-scope table columns', () => {
     expect(props.edit_disabled).toBe(false);
     expect(props.delete_disabled).toBe(true);
   });
+
+  it('only blocks deletion of an object managed by Kubernetes', () => {
+    const args = {
+      deleteScope: () => {},
+      managed: [{ fields: [], id: 'x1', kind: 'OAuthScope' as const }],
+      user: {
+        permissions: [Permission.OAUTH_SCOPE_EDIT]
+      } as unknown as UserInfo
+    };
+    const props = actions(columns(args), { scope: 'custom', uuid: 'x1' });
+    expect(props.edit_disabled).toBe(false);
+    expect(props.delete_disabled).toBe(true);
+  });
 });

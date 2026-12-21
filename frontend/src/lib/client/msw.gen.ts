@@ -89,6 +89,7 @@ import type {
   ListGroupsOAuthPolicyResponses,
   ListGroupsResponses,
   ListGroupsSimpleResponses,
+  ListManagedResourcesResponses,
   ListNoteSnapshotsResponses,
   ListNotesResponses,
   ListOauthClientsResponses,
@@ -4113,6 +4114,42 @@ export function handleGetNoteSnapshotContent(
   );
 }
 
+export type HandleListManagedResourcesResponse = {
+  body: ListManagedResourcesResponses[200];
+  status?: 200;
+};
+
+/**
+ * Handler for the `GET /api/k8s` operation.
+ */
+export function handleListManagedResources(
+  response?:
+    | HandleListManagedResourcesResponse
+    | HttpResponseResolver<never, never>,
+  options?: RequestHandlerOptions
+): HttpHandler {
+  return http.get<never, never>(
+    `${options?.baseUrl ?? '*'}/api/k8s`,
+    (info) => {
+      if (typeof response === 'function') {
+        return response(info);
+      }
+      const body = response?.body;
+      if (body !== undefined) {
+        return HttpResponse.json(body, { status: response?.status ?? 200 });
+      }
+      if (options?.responseFallback === 'passthrough') {
+        return;
+      }
+      return new Response('Not Implemented', {
+        status: 501,
+        statusText: 'Not Implemented'
+      });
+    },
+    options
+  );
+}
+
 export type MswHandlerFactories = {
   /**
    * Handler for the `GET /api/setup` operation.
@@ -4542,6 +4579,10 @@ export type MswHandlerFactories = {
    * Handler for the `GET /api/notes/snapshots/{snapshot_id}/content` operation.
    */
   getNoteSnapshotContent: typeof handleGetNoteSnapshotContent;
+  /**
+   * Handler for the `GET /api/k8s` operation.
+   */
+  listManagedResources: typeof handleListManagedResources;
 };
 
 export type CreateMswHandlersResult = {
@@ -4672,7 +4713,8 @@ export function createMswHandlers(
     deleteNoteSnapshot: wrap(handleDeleteNoteSnapshot),
     restoreNoteSnapshot: wrap(handleRestoreNoteSnapshot),
     infoNoteSnapshot: wrap(handleInfoNoteSnapshot),
-    getNoteSnapshotContent: wrap(handleGetNoteSnapshotContent)
+    getNoteSnapshotContent: wrap(handleGetNoteSnapshotContent),
+    listManagedResources: wrap(handleListManagedResources)
   };
   const all: CreateMswHandlersResult['all'] = (options = {}) => {
     type OverrideValue<R> = R | [response?: R, options?: RequestHandlerOptions];
@@ -4793,7 +4835,8 @@ export function createMswHandlers(
       invoke(pick.deleteGroup, overrides.deleteGroup),
       invoke(pick.listGroups, overrides.listGroups),
       invoke(pick.createGroup, overrides.createGroup),
-      invoke(pick.editGroup, overrides.editGroup)
+      invoke(pick.editGroup, overrides.editGroup),
+      invoke(pick.listManagedResources, overrides.listManagedResources)
     ];
   };
   return { all, pick };

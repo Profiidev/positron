@@ -21,6 +21,7 @@ const pages: [string, Component<any>, string, unknown][] = [
       admin_group: pr(undefined),
       error: null,
       groups: pr([]),
+      managed: pr([]),
       user: pr(undefined)
     }
   ],
@@ -40,19 +41,19 @@ const pages: [string, Component<any>, string, unknown][] = [
     'oauth-client',
     Clients,
     'OAuth / Oidc Clients',
-    { clients: pr([]), error: null, user: pr(undefined) }
+    { clients: pr([]), error: null, managed: pr([]), user: pr(undefined) }
   ],
   [
     'oauth-scope',
     Scopes,
     'OAuth / Oidc Scopes',
-    { error: null, scopes: pr([]), user: pr(undefined) }
+    { error: null, managed: pr([]), scopes: pr([]), user: pr(undefined) }
   ],
   [
     'oauth-policy',
     Policies,
     'OAuth / Oidc Policies',
-    { error: null, policies: pr([]), user: pr(undefined) }
+    { error: null, managed: pr([]), policies: pr([]), user: pr(undefined) }
   ]
 ];
 

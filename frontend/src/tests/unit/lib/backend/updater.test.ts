@@ -95,6 +95,15 @@ describe('handleMessage', () => {
     expect(urls).toContain('/api/oauth_management/policy');
   });
 
+  it('reloads the managed resources for objects Kubernetes can own', () => {
+    const handler = getHandler();
+    for (const type of [UpdateType.Group, UpdateType.OAuthScope]) {
+      invalidate.mockClear();
+      handler({ type, uuid: 'x' }, 'me');
+      expect(invalidatedUrls()).toContain('/api/k8s');
+    }
+  });
+
   it('invalidates note endpoints with the uuid', () => {
     const handler = getHandler();
     handler({ type: UpdateType.Note, uuid: 'n1' }, 'me');

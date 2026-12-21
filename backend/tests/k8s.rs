@@ -324,8 +324,7 @@ async fn k8s_drift_ui_members_and_deletion() {
   let path = format!("/group/{id}");
   let edit = async |name: &str, users: Value| {
     let body = json!({ "uuid": id, "name": name, "permissions": ["group:view"], "users": users });
-    let resp = server.put("/group", body).await;
-    assert_eq!(resp.status(), StatusCode::OK);
+    server.put("/group", body).await.status()
   };
   let members = async || {
     let group = get(&server, &path).await["group"].clone();
@@ -339,18 +338,25 @@ async fn k8s_drift_ui_members_and_deletion() {
     users
   };
 
-  // the UI renames the group and replaces the member: name and member come back,
-  // the added user and the unmanaged permissions stay
-  edit("Renamed", json!([bob])).await;
+  // the name and the member belong to resources, other members and the permissions do not
+  let list = get(&server, "/k8s").await;
+  let entry = |kind: &str| {
+    let mut entries = list.as_array().unwrap().iter();
+    entries.find(|r| r["kind"] == kind).unwrap().clone()
+  };
+  assert_eq!(entry("Group")["id"], json!(id));
+  assert_eq!(entry("Group")["fields"], json!(["name"]));
+  assert_eq!(entry("GroupMembership")["member_id"], json!(admin));
+  let status = edit("Renamed", json!([admin, bob])).await;
+  assert_eq!(status, StatusCode::LOCKED);
+  assert_eq!(edit("Team", json!([bob])).await, StatusCode::LOCKED);
+  let resp = server.delete("/group", json!({ "uuid": id })).await;
+  assert_eq!(resp.status(), StatusCode::LOCKED);
+  assert_eq!(edit("Team", json!([admin, bob])).await, StatusCode::OK);
   cluster.touch("Group", "team").await;
-  eventually("the name is reverted", async || {
-    get(&server, &path).await["group"]["name"] == "Team"
-  })
-  .await;
-  cluster.touch("GroupMembership", "admin").await;
   let mut both = vec![json!(admin), bob.clone()];
   both.sort_by_key(|user| user.to_string());
-  eventually("both users are members", async || members().await == both).await;
+  assert_eq!(members().await, both);
   let group = get(&server, &path).await["group"].clone();
   assert_eq!(group["permissions"], json!(["group:view"]));
 
@@ -363,6 +369,9 @@ async fn k8s_drift_ui_members_and_deletion() {
   cluster.delete("Group", "kept").await;
   cluster.delete("Group", "team").await;
   get(&server, &format!("/group/{kept}")).await;
+  assert_eq!(get(&server, "/k8s").await, json!([]));
+  let resp = server.delete("/group", json!({ "uuid": kept })).await;
+  assert_eq!(resp.status(), StatusCode::OK);
   assert_eq!(server.get(&path).await.status(), StatusCode::NOT_FOUND);
 }
 

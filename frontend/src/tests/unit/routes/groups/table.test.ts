@@ -84,4 +84,15 @@ describe('groups table columns', () => {
     expect(props.edit_disabled).toBe(false);
     expect(props.delete_disabled).toBe(true);
   });
+
+  it('only blocks deletion of an object managed by Kubernetes', () => {
+    const args = {
+      deleteGroup: () => {},
+      managed: [{ fields: [], id: 'x1', kind: 'Group' as const }],
+      user: { permissions: [Permission.GROUP_EDIT] } as unknown as UserInfo
+    };
+    const props = actionsProps(args, { id: 'x1', permissions: [] });
+    expect(props.edit_disabled).toBe(false);
+    expect(props.delete_disabled).toBe(true);
+  });
 });

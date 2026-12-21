@@ -168,6 +168,9 @@ import type {
   ListGroupsSimpleData,
   ListGroupsSimpleErrors,
   ListGroupsSimpleResponses,
+  ListManagedResourcesData,
+  ListManagedResourcesErrors,
+  ListManagedResourcesResponses,
   ListNotesData,
   ListNotesErrors,
   ListNoteSnapshotsData,
@@ -1834,3 +1837,16 @@ export const getNoteSnapshotContent = <ThrowOnError extends boolean = false>(
     GetNoteSnapshotContentErrors,
     ThrowOnError
   >({ url: '/api/notes/snapshots/{snapshot_id}/content', ...options });
+
+export const listManagedResources = <ThrowOnError extends boolean = false>(
+  options?: Options<ListManagedResourcesData, ThrowOnError>
+): RequestResult<
+  ListManagedResourcesResponses,
+  ListManagedResourcesErrors,
+  ThrowOnError
+> =>
+  (options?.client ?? client).get<
+    ListManagedResourcesResponses,
+    ListManagedResourcesErrors,
+    ThrowOnError
+  >({ url: '/api/k8s', ...options });

@@ -20,12 +20,15 @@
     editOAuthPolicy,
     type OAuthPolicyContent,
     type OAuthPolicyInfo,
+    type ManagedResource,
     type SimpleGroupInfo,
     type UserInfo
   } from '#lib/client/index.ts';
   import { Skeleton } from '@profidev/pleiades/components/ui/skeleton';
   import { policySettings } from './schema.svelte.js';
   import GroupMapping from './GroupMapping.svelte';
+  import { isManaged, managedFields, MANAGED_ERROR } from '#lib/k8s.ts';
+  import ManagedNotice from '#lib/components/ManagedNotice.svelte';
 
   const { data } = $props();
 
@@ -41,6 +44,16 @@
   let readonly = $derived(
     !user?.permissions.includes(Permission.OAUTH_POLICY_EDIT)
   );
+
+  let managed: ManagedResource[] = $state([]);
+
+  let fields = $derived(managedFields(managed, policy?.uuid));
+
+  $effect(() => {
+    data.managed.then((d) => {
+      managed = d;
+    });
+  });
 
   $effect(() => {
     data.policyRes.then((res) => {
@@ -105,6 +118,8 @@
           error: 'This policy name is already in use',
           field: 'name'
         } as const;
+      } else if (res.response?.status === 423) {
+        return { error: MANAGED_ERROR };
       } else {
         return { error: 'Failed to update policy' };
       }
@@ -133,7 +148,7 @@
       class="ml-auto cursor-pointer"
       onclick={() => (deleteOpen = true)}
       variant="destructive"
-      disabled={readonly}
+      disabled={readonly || isManaged(managed, policy?.uuid)}
     >
       <Trash />
       Delete
@@ -159,23 +174,27 @@
                 key="name"
                 label="Policy Name"
                 placeholder="Enter policy name"
-                disabled={readonly}
+                disabled={readonly || fields.includes('name')}
               />
               <FormInput
                 {...props}
                 key="claim"
                 label="Claim Name"
                 placeholder="Enter claim name"
-                disabled={readonly}
+                disabled={readonly || fields.includes('claim')}
               />
               <FormInput
                 {...props}
                 key="default"
                 label="Default Value"
                 placeholder="Enter default value"
-                disabled={readonly}
+                disabled={readonly || fields.includes('default')}
               />
-              <GroupMapping {groups} bind:mappings />
+              <GroupMapping
+                {groups}
+                bind:mappings
+                disabled={readonly || fields.includes('content')}
+              />
             </div>
           </div>
         </ScrollArea>
@@ -188,21 +207,26 @@
         isError: boolean;
       })}
         <div class="mt-4 grid w-full grid-cols-1 gap-8 lg:grid-cols-2">
-          <Button
-            class="ml-auto cursor-pointer"
-            type="submit"
-            disabled={isLoading}
-            variant={isError ? 'destructive' : undefined}
-          >
-            {#if isLoading}
-              <Spinner />
-            {:else if isError}
-              <RotateCcw />
-            {:else}
-              <Save />
+          <div class="flex flex-col">
+            {#if fields.length > 0}
+              <ManagedNotice />
             {/if}
-            {isError ? 'Retry' : 'Save Changes'}</Button
-          >
+            <Button
+              class="ml-auto cursor-pointer"
+              type="submit"
+              disabled={isLoading}
+              variant={isError ? 'destructive' : undefined}
+            >
+              {#if isLoading}
+                <Spinner />
+              {:else if isError}
+                <RotateCcw />
+              {:else}
+                <Save />
+              {/if}
+              {isError ? 'Retry' : 'Save Changes'}</Button
+            >
+          </div>
         </div>
       {/snippet}
     </BaseForm>
