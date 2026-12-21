@@ -35,9 +35,15 @@ use crd::{
   DeletionPolicy, Group, GroupMembership, OAuthClient, OAuthClientAccess, OAuthPolicy, OAuthScope,
   Status,
 };
+use managed::ManagedResource;
 use sync::{Identity, SyncError, SyncResult};
 
+#[cfg(test)]
+pub use managed::test as test_util;
+pub use managed::{ManagedKind, ManagedResources, router};
+
 mod crd;
+mod managed;
 mod secret;
 mod sync;
 
@@ -50,10 +56,11 @@ struct Context {
   db: Connection,
   updater: Updater,
   pepper: Vec<u8>,
+  managed: ManagedResources,
 }
 
 /// Starts the controller in the background. Failures never affect the web server.
-pub fn spawn(db: Connection, updater: Updater, pepper: Vec<u8>) {
+pub fn spawn(db: Connection, updater: Updater, pepper: Vec<u8>, managed: ManagedResources) {
   tokio::spawn(async move {
     let client = match client().await {
       Ok(client) => client,
@@ -67,6 +74,7 @@ pub fn spawn(db: Connection, updater: Updater, pepper: Vec<u8>) {
       db,
       updater,
       pepper,
+      managed,
     });
 
     info!("Starting Kubernetes controller");
@@ -135,6 +143,11 @@ trait Managed:
   + Sync
   + 'static
 {
+  const KIND: ManagedKind;
+
+  /// Fields the resource sets, named like in the edit requests of the API.
+  fn fields(&self) -> Vec<&'static str>;
+
   fn deletion_policy(&self) -> DeletionPolicy;
 
   fn sync(&self, ctx: &Context) -> impl Future<Output = SyncResult<Ids>> + Send;
@@ -177,6 +190,14 @@ trait Managed:
 }
 
 impl Managed for Group {
+  const KIND: ManagedKind = ManagedKind::Group;
+
+  fn fields(&self) -> Vec<&'static str> {
+    let mut fields = vec!["name"];
+    fields.extend(self.spec.permissions.as_ref().map(|_| "permissions"));
+    fields
+  }
+
   fn deletion_policy(&self) -> DeletionPolicy {
     self.spec.deletion_policy
   }
@@ -193,6 +214,14 @@ impl Managed for Group {
 }
 
 impl Managed for OAuthPolicy {
+  const KIND: ManagedKind = ManagedKind::OAuthPolicy;
+
+  fn fields(&self) -> Vec<&'static str> {
+    let mut fields = vec!["name", "claim", "default"];
+    fields.extend(self.spec.mappings.as_ref().map(|_| "content"));
+    fields
+  }
+
   fn deletion_policy(&self) -> DeletionPolicy {
     self.spec.deletion_policy
   }
@@ -209,6 +238,14 @@ impl Managed for OAuthPolicy {
 }
 
 impl Managed for OAuthScope {
+  const KIND: ManagedKind = ManagedKind::OAuthScope;
+
+  fn fields(&self) -> Vec<&'static str> {
+    let mut fields = vec!["name", "scope"];
+    fields.extend(self.spec.policies.as_ref().map(|_| "policies"));
+    fields
+  }
+
   fn deletion_policy(&self) -> DeletionPolicy {
     self.spec.deletion_policy
   }
@@ -225,6 +262,18 @@ impl Managed for OAuthScope {
 }
 
 impl Managed for OAuthClient {
+  const KIND: ManagedKind = ManagedKind::OAuthClient;
+
+  fn fields(&self) -> Vec<&'static str> {
+    let spec = &self.spec;
+    let uris = spec.additional_redirect_uris.as_ref();
+    let mut fields = vec!["name", "redirect_uri"];
+    fields.extend(uris.map(|_| "additional_redirect_uris"));
+    fields.extend(spec.scopes.as_ref().map(|_| "scope"));
+    fields.extend(spec.require_pkce.map(|_| "require_pkce"));
+    fields
+  }
+
   fn deletion_policy(&self) -> DeletionPolicy {
     self.spec.deletion_policy
   }
@@ -243,6 +292,12 @@ impl Managed for OAuthClient {
 }
 
 impl Managed for GroupMembership {
+  const KIND: ManagedKind = ManagedKind::GroupMembership;
+
+  fn fields(&self) -> Vec<&'static str> {
+    vec![]
+  }
+
   fn deletion_policy(&self) -> DeletionPolicy {
     self.spec.deletion_policy
   }
@@ -261,6 +316,12 @@ impl Managed for GroupMembership {
 }
 
 impl Managed for OAuthClientAccess {
+  const KIND: ManagedKind = ManagedKind::OAuthClientAccess;
+
+  fn fields(&self) -> Vec<&'static str> {
+    vec![]
+  }
+
   fn deletion_policy(&self) -> DeletionPolicy {
     self.spec.deletion_policy
   }
@@ -309,6 +370,9 @@ async fn reconcile<K: Managed>(object: Arc<K>, ctx: Arc<Context>) -> Result<Acti
         if object.deletion_policy() == DeletionPolicy::Delete {
           object.delete(&ctx).await?;
         }
+        if let Some(old) = ctx.managed.remove(&object.uid().unwrap_or_default()) {
+          ctx.updater.broadcast(old.message()).await;
+        }
         Ok(Action::await_change())
       }
     }
@@ -336,6 +400,23 @@ async fn apply<K: Managed>(api: &Api<K>, object: &K, ctx: &Context) -> Result<Ac
         &Patch::Merge(json!({ "status": next })),
       )
       .await?;
+  }
+
+  // a resource that fails later still owns its object
+  if let Some(id) = next.id {
+    let managed = ManagedResource {
+      kind: K::KIND,
+      id,
+      member_id: next.member_id,
+      fields: object.fields(),
+    };
+    let message = managed.message();
+    if ctx
+      .managed
+      .insert(object.uid().unwrap_or_default(), managed)
+    {
+      ctx.updater.broadcast(message).await;
+    }
   }
 
   Ok(Action::requeue(if ids.is_some() { RESYNC } else { RETRY }))

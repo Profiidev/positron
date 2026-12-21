@@ -3,7 +3,7 @@ use axum::{Extension, Router};
 use centaurus::{
   backend::{
     endpoints::{
-      self, group, mail,
+      self, mail,
       websocket::{self, state::UpdateState},
     },
     init::{listener_setup, run_app_connect_info},
@@ -17,7 +17,7 @@ use centaurus::{
 use tokio::net::TcpListener;
 use tracing::info;
 
-use crate::{config::Config, utils::UpdateMessage};
+use crate::{config::Config, k8s::ManagedResources, utils::UpdateMessage};
 
 pub use cli::Cli;
 
@@ -25,6 +25,7 @@ mod auth;
 mod cli;
 mod config;
 mod db;
+mod group;
 mod k8s;
 mod notes;
 mod oauth;
@@ -84,11 +85,12 @@ fn api_router(rate_limiter: &mut RateLimiter) -> ApiRouter {
     .nest("/user", user::router(rate_limiter))
     .nest("/settings", settings::router())
     .nest("/mail", mail::router(rate_limiter))
-    .nest("/group", group::router::<UpdateMessage>())
+    .nest("/group", group::router())
     .nest("/services", services::router())
     .nest("/oauth", oauth::router())
     .nest("/oauth_management", oauth_management::router())
     .nest("/notes", notes::router())
+    .nest("/k8s", k8s::router())
 }
 
 async fn state(mut router: ApiRouter, config: Config) -> ApiRouter {
@@ -104,11 +106,13 @@ async fn state(mut router: ApiRouter, config: Config) -> ApiRouter {
   let storage = storage::state(&config).await;
   let (state, updater) = UpdateState::<UpdateMessage>::init().await;
 
+  let managed = ManagedResources::default();
   if config.k8s_enabled {
     k8s::spawn(
       db.clone(),
       updater.clone(),
       config.auth.auth_pepper.clone().into_bytes(),
+      managed.clone(),
     );
   }
 
@@ -132,6 +136,7 @@ async fn state(mut router: ApiRouter, config: Config) -> ApiRouter {
     .layer(Extension(updater))
     .layer(Extension(db))
     .layer(Extension(storage))
+    .layer(Extension(managed))
 }
 
 #[cfg(test)]

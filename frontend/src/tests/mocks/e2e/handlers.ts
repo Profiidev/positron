@@ -96,6 +96,8 @@ export const handlers = [
       : j(data.apodList.default[0])
   ),
 
+  gen.handleListManagedResources(({ cookies }) => j(data.managedOf(cookies))),
+
   // Simple lists used by detail/create pages.
   gen.handleListGroupsSimple(({ cookies }) =>
     j(data.simpleGroups[scn(cookies)])

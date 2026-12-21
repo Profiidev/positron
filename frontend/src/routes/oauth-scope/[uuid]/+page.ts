@@ -1,5 +1,6 @@
 import type { PageLoad } from './$types';
 import { infoOAuthScope, listPoliciesOAuthScope } from '#lib/client/index.ts';
+import { loadManaged } from '#lib/k8s.ts';
 
 export const load: PageLoad = ({ params, fetch }) => {
   const resPromise = infoOAuthScope({
@@ -12,6 +13,7 @@ export const load: PageLoad = ({ params, fetch }) => {
   );
 
   return {
+    managed: loadManaged(fetch),
     policiesPromise,
     scopeRes: resPromise,
     uuid: params.uuid

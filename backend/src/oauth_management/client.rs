@@ -1,3 +1,5 @@
+use std::collections::BTreeSet;
+
 use aide::axum::{
   ApiRouter,
   routing::{delete_with, get_with, post_with, put_with},
@@ -28,6 +30,7 @@ use crate::{
     DBTrait,
     oauth::{oauth_client::OAuthClientInfo, oauth_scope::SimpleOAuthScopeInfo},
   },
+  k8s::ManagedResources,
   utils::{OAuthClientEdit, OAuthClientView, UpdateMessage, Updater, generate_secret},
 };
 
@@ -96,8 +99,10 @@ struct DeleteClientRequest {
 async fn delete(
   _auth: JwtAuth<OAuthClientEdit>,
   db: Connection,
+  managed: ManagedResources,
   Json(req): Json<DeleteClientRequest>,
 ) -> Result<()> {
+  managed.check_unmanaged(req.client_id)?;
   db.oauth_client().remove_client(req.client_id).await?;
   Ok(())
 }
@@ -196,6 +201,7 @@ async fn edit(
   _auth: JwtAuth<OAuthClientEdit>,
   db: Connection,
   updater: Updater,
+  managed: ManagedResources,
   Json(req): Json<OAuthClientEditReq>,
 ) -> Result<()> {
   if db
@@ -205,6 +211,32 @@ async fn edit(
   {
     bail!(CONFLICT, "client with the given name already exists");
   }
+
+  let Some(current) = db.oauth_client().client_info(req.client_id).await? else {
+    bail!(NOT_FOUND, "client not found");
+  };
+  let uris = |uris: &[Url]| uris.iter().cloned().collect::<BTreeSet<_>>();
+  let scopes: BTreeSet<Uuid> = current.default_scope.iter().map(|s| s.uuid).collect();
+  managed.check_fields(
+    req.client_id,
+    &[
+      ("name", current.name != req.name),
+      ("redirect_uri", current.redirect_uri != req.redirect_uri),
+      (
+        "additional_redirect_uris",
+        uris(&current.additional_redirect_uris) != uris(&req.additional_redirect_uris),
+      ),
+      ("scope", scopes != req.scope.iter().copied().collect()),
+      ("require_pkce", current.require_pkce != req.require_pkce),
+    ],
+  )?;
+  let users = current.user_access.iter().map(|u| u.id);
+  let groups = current.group_access.iter().map(|g| g.uuid);
+  managed.check_links(
+    req.client_id,
+    &users.chain(groups).collect::<Vec<_>>(),
+    &[req.user_access.as_slice(), &req.group_access].concat(),
+  )?;
 
   db.oauth_client()
     .edit_client(
@@ -241,8 +273,10 @@ async fn secret_regenerate(
   _auth: JwtAuth<OAuthClientEdit>,
   db: Connection,
   pw: PasswordState,
+  managed: ManagedResources,
   Path(path): Path<OAuthClientPath>,
 ) -> Result<Json<OAuthRegenerateResponse>> {
+  managed.check_unmanaged(path.uuid)?;
   let secret = generate_secret();
   let client = db.oauth_client().get_client(path.uuid).await?;
 
@@ -270,6 +304,10 @@ mod test {
       auth_cookie, auth_state, body_json, grant_permissions, insert_user, password_state, test_db,
       updater,
     },
+    k8s::{
+      ManagedKind, ManagedResources,
+      test_util::{add_link, managed},
+    },
     utils::UpdateMessage,
   };
   use axum::{
@@ -296,6 +334,7 @@ mod test {
     upd: Updater<UpdateMessage>,
     pw: PasswordState,
     cookie: String,
+    managed: ManagedResources,
   }
 
   async fn ctx(perms: &[&str]) -> Ctx {
@@ -312,6 +351,7 @@ mod test {
       upd,
       pw,
       cookie,
+      managed: Default::default(),
     }
   }
 
@@ -330,6 +370,7 @@ mod test {
       .route("/users", get(super::simple_user_list))
       .route("/scopes", get(super::simple_scope_list))
       .layer(Extension(SiteConfig::default()))
+      .layer(Extension(c.managed.clone()))
       .layer(Extension(c.pw.clone()))
       .layer(Extension(c.upd.clone()))
       .layer(Extension(c.jwt.clone()))
@@ -510,5 +551,64 @@ mod test {
       .await
       .unwrap();
     assert_eq!(resp.status(), StatusCode::FORBIDDEN);
+  }
+
+  #[tokio::test]
+  async fn managed_client_is_locked() {
+    use crate::db::{DBTrait, test::insert_group};
+    let mut c = ctx(&["oauth_client:edit"]).await;
+    let body = json!({
+      "name": "App", "redirect_uri": "https://app.example.com/cb", "scope": [],
+      "confidential": true, "require_pkce": false
+    });
+    let resp = app(&c)
+      .oneshot(request("POST", "/", &c.cookie, Some(body)))
+      .await
+      .unwrap();
+    let id = body_json(resp).await["client_id"].clone();
+    let client = id.as_str().unwrap().parse().unwrap();
+    let team = insert_group(&c.db, "team").await;
+    let table = c.db.oauth_client();
+    table
+      .add_groups_to_client(client, vec![team])
+      .await
+      .unwrap();
+    let fields = ["name", "redirect_uri", "scope"];
+    c.managed = managed(ManagedKind::OAuthClient, client, &fields);
+    add_link(&c.managed, ManagedKind::OAuthClientAccess, client, team);
+
+    let edit = async |changes: Value| {
+      let mut body = json!({
+        "client_id": id, "name": "App", "redirect_uri": "https://app.example.com/cb",
+        "additional_redirect_uris": [], "scope": [], "require_pkce": false,
+        "user_access": [], "group_access": [team]
+      });
+      let changes = changes.as_object().unwrap().clone();
+      body.as_object_mut().unwrap().extend(changes);
+      let request = request("PUT", "/", &c.cookie, Some(body));
+      app(&c).oneshot(request).await.unwrap().status()
+    };
+    for locked in [
+      json!({ "name": "New" }),
+      json!({ "redirect_uri": "https://evil.example.com/" }),
+      json!({ "scope": [Uuid::new_v4()] }),
+      json!({ "group_access": [] }),
+    ] {
+      assert_eq!(edit(locked.clone()).await, StatusCode::LOCKED, "{locked}");
+    }
+    let open = json!({
+      "require_pkce": true, "additional_redirect_uris": ["https://extra.example.com/"]
+    });
+    assert_eq!(edit(open).await, StatusCode::OK);
+    let missing = json!({ "client_id": Uuid::new_v4(), "name": "Other" });
+    assert_eq!(edit(missing).await, StatusCode::NOT_FOUND);
+
+    for request in [
+      request("DELETE", "/", &c.cookie, Some(json!({ "client_id": id }))),
+      request("POST", &format!("/{client}"), &c.cookie, None),
+    ] {
+      let resp = app(&c).oneshot(request).await.unwrap();
+      assert_eq!(resp.status(), StatusCode::LOCKED);
+    }
   }
 }

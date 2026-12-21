@@ -39,4 +39,17 @@ describe('oauth-client table columns', () => {
     expect(props.edit_disabled).toBe(false);
     expect(props.edit).toBe('/oauth-client/c1');
   });
+
+  it('only blocks deletion of an object managed by Kubernetes', () => {
+    const args = {
+      deleteClient: () => {},
+      managed: [{ fields: [], id: 'x1', kind: 'OAuthClient' as const }],
+      user: {
+        permissions: [Permission.OAUTH_CLIENT_EDIT]
+      } as unknown as UserInfo
+    };
+    const props = actions(columns(args), { client_id: 'x1' });
+    expect(props.edit_disabled).toBe(false);
+    expect(props.delete_disabled).toBe(true);
+  });
 });

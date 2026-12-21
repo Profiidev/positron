@@ -22,10 +22,18 @@
     deleteGroup,
     editGroup,
     type GroupInfo,
+    type ManagedResource,
     type SimpleUserInfo,
     type UserInfo
   } from '#lib/client/index.ts';
   import { Skeleton } from '@profidev/pleiades/components/ui/skeleton';
+  import {
+    isManaged,
+    managedFields,
+    managedLinks,
+    MANAGED_ERROR
+  } from '#lib/k8s.ts';
+  import ManagedNotice from '#lib/components/ManagedNotice.svelte';
 
   const { data } = $props();
 
@@ -38,6 +46,17 @@
   let users: SimpleUserInfo[] | undefined = $state();
 
   let readonly = $derived(!user?.permissions.includes(Permission.GROUP_EDIT));
+
+  let managed: ManagedResource[] = $state([]);
+
+  let fields = $derived(managedFields(managed, group?.id));
+  let links = $derived(managedLinks(managed, 'GroupMembership', group?.id));
+
+  $effect(() => {
+    data.managed.then((d) => {
+      managed = d;
+    });
+  });
 
   $effect(() => {
     data.groupRes.then((res) => {
@@ -103,6 +122,8 @@
           error: 'Admin group must have at least 1 user',
           field: 'users'
         } as const;
+      } else if (res.response?.status === 423) {
+        return { error: MANAGED_ERROR };
       } else {
         return { error: 'Failed to update group' };
       }
@@ -131,7 +152,9 @@
       class="ml-auto cursor-pointer"
       onclick={() => (deleteOpen = true)}
       variant="destructive"
-      disabled={readonly || group?.id === adminGroup}
+      disabled={readonly ||
+        group?.id === adminGroup ||
+        isManaged(managed, group?.id)}
     >
       <Trash />
       Delete
@@ -157,7 +180,7 @@
                 key="name"
                 label="Group Name"
                 placeholder="Enter group name"
-                disabled={readonly}
+                disabled={readonly || fields.includes('name')}
               />
               <FormSelect
                 {...props}
@@ -165,13 +188,17 @@
                 label="Group Members"
                 data={users?.map((user) => ({
                   label: user.name,
-                  value: user.id
+                  value: user.id,
+                  disabled: links.includes(user.id)
                 })) || []}
+                disabled={readonly}
               />
               {#if group?.id !== adminGroup}
                 <Permissions
                   {user}
-                  readonly={readonly || adminGroup === group?.id}
+                  readonly={readonly ||
+                    adminGroup === group?.id ||
+                    fields.includes('permissions')}
                   {...props}
                 />
               {/if}
@@ -187,21 +214,26 @@
         isError: boolean;
       })}
         <div class="mt-4 grid w-full grid-cols-1 gap-8 lg:grid-cols-2">
-          <Button
-            class="ml-auto cursor-pointer"
-            type="submit"
-            disabled={isLoading}
-            variant={isError ? 'destructive' : undefined}
-          >
-            {#if isLoading}
-              <Spinner />
-            {:else if isError}
-              <RotateCcw />
-            {:else}
-              <Save />
+          <div class="flex flex-col">
+            {#if fields.length > 0 || links.length > 0}
+              <ManagedNotice />
             {/if}
-            {isError ? 'Retry' : 'Save Changes'}</Button
-          >
+            <Button
+              class="ml-auto cursor-pointer"
+              type="submit"
+              disabled={isLoading}
+              variant={isError ? 'destructive' : undefined}
+            >
+              {#if isLoading}
+                <Spinner />
+              {:else if isError}
+                <RotateCcw />
+              {:else}
+                <Save />
+              {/if}
+              {isError ? 'Retry' : 'Save Changes'}</Button
+            >
+          </div>
         </div>
       {/snippet}
     </BaseForm>

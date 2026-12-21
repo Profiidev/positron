@@ -11,6 +11,7 @@
   import {
     deleteGroup,
     type GroupInfo,
+    type ManagedResource,
     type UserInfo
   } from '#lib/client/index.ts';
 
@@ -20,6 +21,7 @@
   let deleteOpen = $state(false);
   let isLoading = $state(false);
   let user: UserInfo | undefined = $state();
+  let managed: ManagedResource[] = $state([]);
   let adminGroup: string | undefined = $state();
 
   let canCreate = $derived(
@@ -35,6 +37,12 @@
   $effect(() => {
     data.admin_group.then((d) => {
       adminGroup = d;
+    });
+  });
+
+  $effect(() => {
+    data.managed.then((d) => {
+      managed = d;
     });
   });
 
@@ -95,6 +103,7 @@
     class="mt-4 min-h-0 grow"
     columnData={{
       deleteGroup: startDeleteGroup,
+      managed,
       user,
       admin_group: adminGroup
     }}

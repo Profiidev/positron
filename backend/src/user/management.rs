@@ -1,4 +1,7 @@
-use aide::axum::{ApiRouter, routing::delete_with};
+use aide::axum::{
+  ApiRouter,
+  routing::{delete_with, put_with},
+};
 use axum::Json;
 use centaurus::{
   backend::{
@@ -17,7 +20,7 @@ use schemars::JsonSchema;
 use serde::Deserialize;
 use uuid::Uuid;
 
-use crate::notes::delete_storage_for_user;
+use crate::{k8s::ManagedResources, notes::delete_storage_for_user};
 
 pub fn router() -> ApiRouter {
   ApiRouter::new()
@@ -28,7 +31,7 @@ pub fn router() -> ApiRouter {
     .api_route("/", cm::list_users_route())
     .api_route("/", cm::create_user_route::<crate::utils::UpdateMessage>())
     .api_route("/", delete_with(delete_user, |op| op.id("deleteUser")))
-    .api_route("/", cm::edit_user_route::<crate::utils::UpdateMessage>())
+    .api_route("/", put_with(edit_user, |op| op.id("editUser")))
     .api_route("/{uuid}", cm::user_info_route())
     .api_route("/mail", cm::mail_active_route())
     .api_route("/groups", cm::list_groups_simple_route())
@@ -81,13 +84,74 @@ async fn delete_user(
   Ok(())
 }
 
+#[derive(Deserialize, JsonSchema)]
+struct UserEditReq {
+  uuid: Uuid,
+  name: String,
+  groups: Vec<Uuid>,
+}
+
+async fn edit_user(
+  auth: JwtAuth<UserEdit>,
+  db: Connection,
+  updater: Updater<crate::utils::UpdateMessage>,
+  managed: ManagedResources,
+  Json(req): Json<UserEditReq>,
+) -> Result<()> {
+  if req.name.trim().is_empty() {
+    bail!(BAD_REQUEST, "Name cannot be empty");
+  }
+
+  let self_permissions = db.group().get_user_permissions(auth.user_id).await?;
+  let target_permissions = db
+    .group()
+    .get_groups_permissions(req.groups.clone())
+    .await?;
+  let current_user_permissions = db.group().get_user_permissions(req.uuid).await?;
+
+  if target_permissions
+    .iter()
+    .any(|p| !self_permissions.contains(p))
+    || current_user_permissions
+      .iter()
+      .any(|p| !self_permissions.contains(p))
+  {
+    bail!(
+      FORBIDDEN,
+      "Cannot assign permissions that the editor does not have"
+    );
+  }
+
+  let Some(admin_group) = db.setup().get_admin_group_id().await? else {
+    bail!(INTERNAL_SERVER_ERROR, "Admin group is not set up");
+  };
+
+  if !req.groups.contains(&admin_group) && db.group().is_last_admin(admin_group, req.uuid).await? {
+    bail!(CONFLICT, "Cannot remove the last user from the admin group");
+  }
+
+  let Some(user) = db.user().user_info(req.uuid).await? else {
+    bail!(NOT_FOUND, "User not found");
+  };
+
+  let current: Vec<Uuid> = user.groups.iter().map(|g| g.uuid).collect();
+  managed.check_links(req.uuid, &current, &req.groups)?;
+
+  db.user().edit_user(req.uuid, req.name, req.groups).await?;
+  updater
+    .broadcast(crate::utils::UpdateMessage::User { uuid: req.uuid })
+    .await;
+
+  Ok(())
+}
+
 #[cfg(test)]
 mod test {
   use axum::{
     Extension, Router,
     body::Body,
     http::{Request, StatusCode, header},
-    routing::delete,
+    routing::{delete, put},
   };
   use centaurus::{
     backend::auth::jwt_state::JwtState, db::init::Connection, db::tables::ConnectionExt,
@@ -99,7 +163,10 @@ mod test {
 
   use crate::{
     db::DBTrait,
-    db::test::{auth_cookie, auth_state, grant_permissions, insert_user, test_db, updater},
+    db::test::{
+      auth_cookie, auth_state, grant_permissions, insert_group, insert_user, test_db, updater,
+    },
+    k8s::{ManagedKind, ManagedResources, test_util::add_link},
     storage::StorageExt,
     utils::Updater,
   };
@@ -280,5 +347,57 @@ mod test {
         .await
         .unwrap()
     );
+  }
+
+  #[tokio::test]
+  async fn edit_user_checks_permissions_and_managed_groups() {
+    let c = ctx().await;
+    let admins = make_admin_group(&c.db).await;
+    let target = insert_user(&c.db, "target", "target@x.com").await;
+    let (locked, free) = (
+      insert_group(&c.db, "l").await,
+      insert_group(&c.db, "f").await,
+    );
+    c.db
+      .group()
+      .add_user_to_groups(target, vec![locked, free])
+      .await
+      .unwrap();
+    c.db
+      .group()
+      .add_permissions_to_group(admins, vec!["group:edit".into()])
+      .await
+      .unwrap();
+    let managed = ManagedResources::default();
+    add_link(&managed, ManagedKind::GroupMembership, locked, target);
+    let app = Router::new()
+      .route("/", put(super::edit_user))
+      .layer(Extension(managed))
+      .layer(Extension(c.upd))
+      .layer(Extension(c.jwt))
+      .layer(Extension(c.db.clone()));
+    let edit = async |uuid: Uuid, name: &str, groups: &[Uuid]| {
+      let body = json!({ "uuid": uuid, "name": name, "groups": groups });
+      let request = Request::builder()
+        .method("PUT")
+        .uri("/")
+        .header(header::COOKIE, &c.cookie)
+        .header(header::CONTENT_TYPE, "application/json")
+        .body(Body::from(body.to_string()))
+        .unwrap();
+      app.clone().oneshot(request).await.unwrap().status()
+    };
+
+    assert_eq!(edit(target, " ", &[locked]).await, StatusCode::BAD_REQUEST);
+    assert_eq!(edit(Uuid::new_v4(), "x", &[]).await, StatusCode::NOT_FOUND);
+    assert_eq!(
+      edit(target, "x", &[locked, admins]).await,
+      StatusCode::FORBIDDEN
+    );
+    assert_eq!(edit(target, "x", &[free]).await, StatusCode::LOCKED);
+    assert_eq!(edit(target, "new", &[locked]).await, StatusCode::OK);
+    let info = c.db.user().user_info(target).await.unwrap().unwrap();
+    assert_eq!(info.name, "new");
+    assert_eq!(info.groups.len(), 1);
   }
 }

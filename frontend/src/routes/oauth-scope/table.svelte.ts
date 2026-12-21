@@ -3,8 +3,10 @@ import {
   type TableColumnDef,
   createColumn
 } from '@profidev/pleiades/components/table/helpers.svelte';
+import { isManaged } from '#lib/k8s.ts';
 import { DEFAULT_SCOPES, Permission } from '#lib/permissions.svelte.ts';
 import type {
+  ManagedResource,
   OAuthScopeInfo,
   SimpleOAuthPolicyInfo,
   UserInfo
@@ -13,9 +15,11 @@ import Actions from '@profidev/pleiades/components/table/actions.svelte';
 
 export const columns = ({
   deleteScope,
+  managed = [],
   user
 }: {
   deleteScope: (scope: OAuthScopeInfo) => void;
+  managed?: ManagedResource[];
   user?: UserInfo;
 }): TableColumnDef<OAuthScopeInfo>[] => [
   createColumn('name', 'Name'),
@@ -36,7 +40,9 @@ export const columns = ({
 
       return renderComponent(Actions, {
         delete_disabled:
-          disabled || DEFAULT_SCOPES.includes(row.original.scope),
+          disabled ||
+          DEFAULT_SCOPES.includes(row.original.scope) ||
+          isManaged(managed, row.original.uuid),
         edit: `/oauth-scope/${row.original.uuid}`,
         edit_disabled: disabled,
         remove: () => deleteScope(row.original)

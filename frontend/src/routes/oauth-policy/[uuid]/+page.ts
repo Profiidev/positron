@@ -1,5 +1,6 @@
 import type { PageLoad } from './$types';
 import { infoOAuthPolicy, listGroupsOAuthPolicy } from '#lib/client/index.ts';
+import { loadManaged } from '#lib/k8s.ts';
 
 export const load: PageLoad = ({ params, fetch }) => {
   const resPromise = infoOAuthPolicy({
@@ -13,6 +14,7 @@ export const load: PageLoad = ({ params, fetch }) => {
 
   return {
     groupsPromise,
+    managed: loadManaged(fetch),
     policyRes: resPromise,
     uuid: params.uuid
   };

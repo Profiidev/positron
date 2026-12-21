@@ -33,4 +33,17 @@ describe('oauth-policy table columns', () => {
     expect(props.edit_disabled).toBe(false);
     expect(props.edit).toBe('/oauth-policy/p1');
   });
+
+  it('only blocks deletion of an object managed by Kubernetes', () => {
+    const args = {
+      deletePolicy: () => {},
+      managed: [{ fields: [], id: 'x1', kind: 'OAuthPolicy' as const }],
+      user: {
+        permissions: [Permission.OAUTH_POLICY_EDIT]
+      } as unknown as UserInfo
+    };
+    const props = actions(columns(args), { uuid: 'x1' });
+    expect(props.edit_disabled).toBe(false);
+    expect(props.delete_disabled).toBe(true);
+  });
 });

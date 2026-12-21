@@ -17,7 +17,11 @@ use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 use crate::{
-  db::{DBTrait, oauth::oauth_policy::OAuthPolicyInfo},
+  db::{
+    DBTrait,
+    oauth::oauth_policy::{OAuthPolicyContent, OAuthPolicyInfo},
+  },
+  k8s::ManagedResources,
   utils::{OAuthPolicyEdit, OAuthPolicyView, UpdateMessage, Updater},
 };
 
@@ -85,8 +89,10 @@ async fn delete(
   _auth: JwtAuth<OAuthPolicyEdit>,
   db: Connection,
   updater: Updater,
+  managed: ManagedResources,
   Json(req): Json<DeleteReq>,
 ) -> Result<()> {
+  managed.check_unmanaged(req.uuid)?;
   db.oauth_policy().delete_policy(req.uuid).await?;
   updater
     .broadcast(UpdateMessage::OAuthPolicy { uuid: req.uuid })
@@ -99,6 +105,7 @@ async fn edit(
   _auth: JwtAuth<OAuthPolicyEdit>,
   db: Connection,
   updater: Updater,
+  managed: ManagedResources,
   Json(req): Json<OAuthPolicyInfo>,
 ) -> Result<()> {
   if db
@@ -108,6 +115,34 @@ async fn edit(
   {
     bail!(CONFLICT, "policy with the given name already exists");
   }
+
+  let Some(current) = db.oauth_policy().policy_info(req.uuid).await? else {
+    bail!(NOT_FOUND, "policy not found");
+  };
+  // group names and gaps in the index do not matter
+  let content = |content: &[OAuthPolicyContent]| {
+    let mut content: Vec<_> = content
+      .iter()
+      .map(|c| (c.index, c.group_id, c.content.clone()))
+      .collect();
+    content.sort_by_key(|c| c.0);
+    content
+      .into_iter()
+      .map(|(_, group, value)| (group, value))
+      .collect::<Vec<_>>()
+  };
+  managed.check_fields(
+    req.uuid,
+    &[
+      ("name", current.name != req.name),
+      ("claim", current.claim != req.claim),
+      ("default", current.default != req.default),
+      (
+        "content",
+        content(&current.content) != content(&req.content),
+      ),
+    ],
+  )?;
 
   db.oauth_policy()
     .update_policy(req.uuid, req.name, req.claim, req.default, req.content)
@@ -164,9 +199,21 @@ mod test {
   use tower::ServiceExt;
   use uuid::Uuid;
 
-  use crate::utils::UpdateMessage;
+  use crate::{
+    k8s::{ManagedKind, ManagedResources, test_util::managed},
+    utils::UpdateMessage,
+  };
 
   fn app(db: Connection, jwt: JwtState, upd: Updater<UpdateMessage>) -> Router {
+    managed_app(db, jwt, upd, ManagedResources::default())
+  }
+
+  fn managed_app(
+    db: Connection,
+    jwt: JwtState,
+    upd: Updater<UpdateMessage>,
+    managed: ManagedResources,
+  ) -> Router {
     Router::new()
       .route(
         "/",
@@ -177,6 +224,7 @@ mod test {
       )
       .route("/{uuid}", get(super::info))
       .route("/groups", get(super::simple_group_list))
+      .layer(Extension(managed))
       .layer(Extension(upd))
       .layer(Extension(jwt))
       .layer(Extension(db))
@@ -346,5 +394,45 @@ mod test {
     assert_eq!(resp.status(), StatusCode::OK);
     // at least the permission group created by grant_permissions exists
     assert!(!body_json(resp).await.as_array().unwrap().is_empty());
+  }
+
+  #[tokio::test]
+  async fn managed_policy_is_locked() {
+    let (db, jwt, upd, cookie) = setup(&["oauth_policy:edit"]).await;
+    let id = db
+      .oauth_policy()
+      .create_policy("Role".into(), "role".into(), "user".into())
+      .await
+      .unwrap();
+    let managed = managed(
+      ManagedKind::OAuthPolicy,
+      id,
+      &["name", "claim", "default", "content"],
+    );
+    let app = managed_app(db, jwt, upd, managed);
+    let send = async |method: &str, changes: Value| {
+      let mut body =
+        json!({ "uuid": id, "name": "Role", "claim": "role", "default": "user", "content": [] });
+      let changes = changes.as_object().unwrap().clone();
+      body.as_object_mut().unwrap().extend(changes);
+      let request = request(method, "/", &cookie, Some(body));
+      app.clone().oneshot(request).await.unwrap().status()
+    };
+
+    for locked in [
+      json!({ "name": "New" }),
+      json!({ "claim": "x" }),
+      json!({ "default": "x" }),
+      json!({ "content": [{ "group_id": Uuid::new_v4(), "group_name": "g", "content": "v", "index": 0 }] }),
+    ] {
+      assert_eq!(
+        send("PUT", locked.clone()).await,
+        StatusCode::LOCKED,
+        "{locked}"
+      );
+    }
+    // the form always sends all fields
+    assert_eq!(send("PUT", json!({})).await, StatusCode::OK);
+    assert_eq!(send("DELETE", json!({})).await, StatusCode::LOCKED);
   }
 }

@@ -32,6 +32,7 @@ describe('detail [uuid] pages mount with resolved data', () => {
           group: { name: 'g', permissions: [], users: [] }
         }
       }),
+      managed: pr([]),
       user,
       usersPromise: ok([]),
       uuid: 'g1'
@@ -41,6 +42,7 @@ describe('detail [uuid] pages mount with resolved data', () => {
   it('oauth-policy detail', () => {
     mounts(PolicyDetail, {
       groupsPromise: pr([]),
+      managed: pr([]),
       policyRes: pr({
         data: { claim: 'c', content: [], default: 'd', name: 'p' }
       }),
@@ -51,6 +53,7 @@ describe('detail [uuid] pages mount with resolved data', () => {
 
   it('oauth-scope detail', () => {
     mounts(ScopeDetail, {
+      managed: pr([]),
       policiesPromise: pr([]),
       scopeRes: pr({ data: { name: 's', policies: [], scope: 's' } }),
       user,
@@ -72,6 +75,7 @@ describe('detail [uuid] pages mount with resolved data', () => {
         }
       }),
       groupsPromise: pr([]),
+      managed: pr([]),
       scopesPromise: pr([]),
       secret: undefined,
       sitePromise: pr(''),
@@ -85,6 +89,7 @@ describe('detail [uuid] pages mount with resolved data', () => {
     mounts(UserDetail, {
       groupsPromise: pr([]),
       mailActivePromise: pr(false),
+      managed: pr([]),
       user,
       userInfoPromise: ok({ groups: [], name: 'u', permissions: [] }),
       uuid: 'u1'

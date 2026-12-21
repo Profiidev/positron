@@ -20,11 +20,14 @@
     deleteOAuthScope,
     editOAuthScope,
     type OAuthScopeInfo,
+    type ManagedResource,
     type SimpleOAuthPolicyInfo,
     type UserInfo
   } from '#lib/client/index.ts';
   import { Skeleton } from '@profidev/pleiades/components/ui/skeleton';
   import { scopeSettings, formatData } from './schema.svelte.js';
+  import { isManaged, managedFields, MANAGED_ERROR } from '#lib/k8s.ts';
+  import ManagedNotice from '#lib/components/ManagedNotice.svelte';
 
   const { data } = $props();
 
@@ -39,6 +42,16 @@
   let readonly = $derived(
     !user?.permissions.includes(Permission.OAUTH_SCOPE_EDIT)
   );
+
+  let managed: ManagedResource[] = $state([]);
+
+  let fields = $derived(managedFields(managed, scope?.uuid));
+
+  $effect(() => {
+    data.managed.then((d) => {
+      managed = d;
+    });
+  });
 
   $effect(() => {
     data.scopeRes.then((res) => {
@@ -106,6 +119,8 @@
           error: 'This scope is already used',
           field: 'scope'
         } as const;
+      } else if (res.response?.status === 423) {
+        return { error: MANAGED_ERROR };
       } else {
         return { error: 'Failed to update scope' };
       }
@@ -134,7 +149,9 @@
       class="ml-auto cursor-pointer"
       onclick={() => (deleteOpen = true)}
       variant="destructive"
-      disabled={readonly || DEFAULT_SCOPES.includes(scope?.scope ?? '')}
+      disabled={readonly ||
+        DEFAULT_SCOPES.includes(scope?.scope ?? '') ||
+        isManaged(managed, scope?.uuid)}
     >
       <Trash />
       Delete
@@ -160,7 +177,7 @@
                 key="name"
                 label="Scope Name"
                 placeholder="Enter scope name"
-                disabled={readonly}
+                disabled={readonly || fields.includes('name')}
               />
               <FormInput
                 {...props}
@@ -168,6 +185,7 @@
                 label="Scope"
                 placeholder="Enter scope"
                 disabled={readonly ||
+                  fields.includes('scope') ||
                   DEFAULT_SCOPES.includes(scope?.scope ?? '')}
               />
               <FormSelect
@@ -178,7 +196,7 @@
                   label: policy.name,
                   value: policy.uuid
                 })) ?? []}
-                disabled={readonly}
+                disabled={readonly || fields.includes('policies')}
               />
             </div>
           </div>
@@ -192,21 +210,26 @@
         isError: boolean;
       })}
         <div class="mt-4 grid w-full grid-cols-1 gap-8 lg:grid-cols-2">
-          <Button
-            class="ml-auto cursor-pointer"
-            type="submit"
-            disabled={isLoading}
-            variant={isError ? 'destructive' : undefined}
-          >
-            {#if isLoading}
-              <Spinner />
-            {:else if isError}
-              <RotateCcw />
-            {:else}
-              <Save />
+          <div class="flex flex-col">
+            {#if fields.length > 0}
+              <ManagedNotice />
             {/if}
-            {isError ? 'Retry' : 'Save Changes'}</Button
-          >
+            <Button
+              class="ml-auto cursor-pointer"
+              type="submit"
+              disabled={isLoading}
+              variant={isError ? 'destructive' : undefined}
+            >
+              {#if isLoading}
+                <Spinner />
+              {:else if isError}
+                <RotateCcw />
+              {:else}
+                <Save />
+              {/if}
+              {isError ? 'Retry' : 'Save Changes'}</Button
+            >
+          </div>
         </div>
       {/snippet}
     </BaseForm>
