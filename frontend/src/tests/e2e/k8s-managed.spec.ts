@@ -35,6 +35,21 @@ test.describe('objects managed by Kubernetes', () => {
     ).toBeDisabled();
   });
 
+  test('locks a managed member but not the other ones', async ({ page }) => {
+    await gotoReady(page, '/groups/group-admins');
+
+    await expect(page.getByText(NOTICE)).toBeVisible();
+    const members = page.getByRole('combobox').first();
+    await expect(members).toHaveText('Bob User');
+    await members.click();
+
+    await expect(
+      page.getByRole('option', { name: 'Bob User' })
+    ).toHaveAttribute('aria-disabled', 'true');
+    await page.getByRole('option', { name: 'Cara User' }).click();
+    await expect(members).toHaveText('Bob User, Cara User');
+  });
+
   test('locks the mappings but not the default of a policy', async ({
     page
   }) => {

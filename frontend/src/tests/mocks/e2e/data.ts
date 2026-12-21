@@ -387,7 +387,10 @@ export const notePublicEditDetails = {
   can_edit: true
 };
 
-export const simpleUsers = { default: [simpleUser], empty: [] as unknown[] };
+export const simpleUsers = {
+  default: [simpleUser, { id: 'user-2', name: 'Cara User' }],
+  empty: [] as unknown[]
+};
 // The note owner (simpleUser) plus another user, so the note's share control
 // Has someone to share with (the owner is filtered out of the options).
 export const noteUsers = {
