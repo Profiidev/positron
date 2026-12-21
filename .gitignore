@@ -20,4 +20,4 @@ devenv.local.nix
 /result
 
 # Local Kubernetes cluster
-/dev/k8s/kubeconfig
+/dev/k8s/

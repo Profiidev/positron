@@ -149,7 +149,7 @@ together with the UI. It uses the in-cluster service account or `KUBECONFIG`.
 | `OAuthClient`       | OAuth client, its id and secret are written to a Secret   |
 | `OAuthClientAccess` | Allows one group or one user (by email) to use one client |
 
-See [`dev/k8s/samples.yaml`](dev/k8s/samples.yaml) for an example of every kind.
+See [`backend/tests/k8s-samples.yaml`](backend/tests/k8s-samples.yaml) for an example of every kind.
 All of them are namespaced and are watched in all namespaces.
 
 ```bash
@@ -217,7 +217,7 @@ A reproducible toolchain is provided via [devenv](https://devenv.sh/) /
 ### Running with Docker Compose
 
 The included `docker-compose.yml` starts the backend (with hot reload), the
-frontend dev server, and a PostgreSQL database:
+frontend dev server, a PostgreSQL database, and a Kubernetes API (k3s):
 
 ```bash
 docker compose up -d
@@ -229,18 +229,21 @@ The services are then available at:
 - **Frontend Websocket**: `http://localhost:5176` (for vite dev server)
 - **PostgreSQL**: `localhost:9302` (only needed for direct database access or debugging)
 
-### Running the Kubernetes controller locally
+### Testing the Kubernetes controller locally
 
-`dev/k8s/kind.sh` manages a [kind](https://kind.sigs.k8s.io/) cluster with its
-own kubeconfig, so it does not change your current `kubectl` context:
+The backend from Docker Compose always runs with the controller enabled and
+installs the CRDs on every start. The cluster has its own kubeconfig, which the
+devenv shell selects automatically:
 
 ```bash
-./dev/k8s/kind.sh up
-export KUBECONFIG=$PWD/dev/k8s/kubeconfig
-cd backend && K8S_ENABLED=true cargo run -- serve
-kubectl apply -f ../dev/k8s/samples.yaml   # in a second shell with the same KUBECONFIG
-./dev/k8s/kind.sh down
+export KUBECONFIG=$PWD/dev/k8s/kubeconfig   # only without devenv
+kubectl apply -f backend/tests/k8s-samples.yaml
+kubectl get oauthclients,groupmemberships
 ```
+
+It only runs the Kubernetes API, pods are never started. Its state is in the
+`k3s` volume. If you delete that volume, objects it created stay in the
+database and need `adopt: true` to be managed again.
 
 The `k8s_*` tests start their own cluster and only need Docker:
 `cargo nextest run --features test k8s_`.

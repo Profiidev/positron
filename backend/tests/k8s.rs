@@ -135,9 +135,9 @@ async fn oauth_login(server: &TestServer, id: &str, secret: &str) -> reqwest::Re
       "/oauth/authorize?client_id={id}&response_type=code&scope=openid"
     ))
     .await;
-  // the frontend is not served here, only the redirect to it matters
-  let code = resp
-    .url()
+  let location = resp.headers()["location"].to_str().unwrap();
+  let code = url::Url::parse(location)
+    .unwrap()
     .query_pairs()
     .find(|(key, _)| key == "code")
     .expect("authorization code")
@@ -174,7 +174,7 @@ async fn k8s_samples_in_reverse_order_login_and_rotation() {
   let cluster = Cluster::connect().await;
 
   // reverse order: every resource first misses its references
-  let samples = include_str!("../../dev/k8s/samples.yaml");
+  let samples = include_str!("k8s-samples.yaml");
   let samples: Vec<Value> = samples
     .split("\n---\n")
     .map(|sample| serde_saphyr::from_str(sample).unwrap())

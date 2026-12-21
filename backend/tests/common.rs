@@ -37,7 +37,7 @@ use std::{
 
 use backend::App;
 use base64::{Engine, prelude::BASE64_STANDARD};
-use reqwest::{Client, RequestBuilder, Response, StatusCode};
+use reqwest::{Client, RequestBuilder, Response, StatusCode, redirect::Policy};
 use rsa::{PublicKey, pkcs1::DecodeRsaPublicKey};
 use serde_json::Value;
 use testcontainers_modules::{
@@ -195,6 +195,14 @@ impl TestServer {
     let client = Client::builder()
       .timeout(Duration::from_secs(30))
       .connect_timeout(Duration::from_secs(30))
+      // redirects to the frontend or other sites have nothing to connect to
+      .redirect(Policy::custom(move |attempt| {
+        if attempt.url().port() == Some(port) {
+          attempt.follow()
+        } else {
+          attempt.stop()
+        }
+      }))
       .build()
       .expect("build reqwest client");
 

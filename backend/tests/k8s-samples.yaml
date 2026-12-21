@@ -1,4 +1,4 @@
-# One resource of every kind, for a local cluster started with ./kind.sh up.
+# One resource of every kind. Used by the k8s tests and to try the controller locally.
 # The GroupMembership stays pending until a user with that email exists.
 apiVersion: positron.profidev.io/v1alpha1
 kind: Group

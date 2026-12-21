@@ -1,4 +1,9 @@
-{ pkgs, lib, ... }:
+{
+  pkgs,
+  lib,
+  config,
+  ...
+}:
 
 let
   browsers =
@@ -70,5 +75,7 @@ in
     PLAYWRIGHT_NODEJS_PATH = "${pkgs.nodejs}/bin/node";
     PLAYWRIGHT_LAUNCH_OPTIONS_EXECUTABLE_PATH = "${pkgs.playwright.browsers}/chromium-${chromium-rev}/chrome-linux/chrome";
     GIO_MODULE_DIR = "${pkgs.glib-networking}/lib/gio/modules";
+    # k3s from docker-compose.yml
+    KUBECONFIG = "${config.devenv.root}/dev/k8s/kubeconfig";
   };
 }
