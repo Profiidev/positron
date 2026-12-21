@@ -61,7 +61,7 @@
             aws-lc
           ];
 
-          cargoHash = "sha256-yu0pBBULtAX9M8Z1wExTeyjmgUlVTOI2DZoCRbbvIX8=";
+          cargoHash = "sha256-Mf+7PeYU8eoOehQLqHNlR5XYFxRGThaRlta027sP4eA=";
 
           # Compile fails due to perl missing
           doCheck = false;
