@@ -3,3 +3,11 @@ path = "junit-backend.xml"
 
 [profile.app.junit]
 path = "junit-app-backend.xml"
+
+# every k8s test starts its own k3s cluster
+[test-groups]
+k3s = { max-threads = 2 }
+
+[[profile.default.overrides]]
+filter = 'test(/^k8s_/)'
+test-group = "k3s"

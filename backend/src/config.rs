@@ -54,6 +54,9 @@ pub struct Config {
 
   //notes
   pub notes_max_per_user: u32,
+
+  //k8s
+  pub k8s_enabled: bool,
 }
 
 impl Default for Config {
@@ -70,6 +73,7 @@ impl Default for Config {
       oidc_refresh_exp: 604800,
       storage: StorageConfig::default(),
       notes_max_per_user: 20,
+      k8s_enabled: false,
       metrics: MetricsConfig::default(),
       site: SiteConfig::default(),
       auth: AuthConfig {
@@ -146,6 +150,7 @@ mod test {
     assert_eq!(config.assetlinks, "{}");
     assert_eq!(config.auth.auth_jwt_expiration, 60 * 60 * 24 * 31);
     assert_eq!(config.notes_max_per_user, 20);
+    assert!(!config.k8s_enabled);
   }
 
   #[test]

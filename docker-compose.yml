@@ -24,16 +24,51 @@ services:
     volumes:
       - ./.cargo:/app/.cargo
       - ./backend:/app
+      - ./dev/k8s:/k8s:ro
+    environment:
+      K8S_ENABLED: 'true'
+      KUBECONFIG: /tmp/kubeconfig
     networks:
       - nginx
     tty: true
     ports:
       - '5175:8000'
     entrypoint: ['tini', '--']
-    command: ['cargo', 'watch', '-x', 'run serve']
+    # the kubeconfig is written for the host, containers reach the cluster by service name
+    command:
+      - sh
+      - -c
+      - >-
+        sed 's/127.0.0.1/k3s/' /k8s/kubeconfig > /tmp/kubeconfig &&
+        exec cargo watch -x 'run crds --apply' -x 'run serve'
     depends_on:
       postgres:
         condition: service_healthy
+      k3s:
+        condition: service_healthy
+
+  # Only the Kubernetes API for the controller, without a node pods stay pending
+  k3s:
+    image: rancher/k3s:v1.34.1-k3s1@sha256:5e0707cfd1239b358ef73f3254bc3eadc027dd30cd5ec6ca41e29e47652a1b8c
+    restart: unless-stopped
+    command: server --disable-agent --tls-san=k3s
+    environment:
+      K3S_KUBECONFIG_OUTPUT: /output/kubeconfig
+      K3S_KUBECONFIG_MODE: '644'
+    volumes:
+      - k3s:/var/lib/rancher/k3s
+      - ./dev/k8s:/output
+    networks:
+      - nginx
+    ports:
+      - '127.0.0.1:6443:6443'
+    healthcheck:
+      test: ['CMD', 'kubectl', 'get', '--raw', '/readyz']
+      interval: 60s
+      timeout: 5s
+      retries: 5
+      start_period: 60s
+      start_interval: 1s
 
   postgres:
     image: postgres:18@sha256:3a4264520e121176619f54ff867d12774bc81e95e7b84db58d63bccdb6144b81
@@ -58,3 +93,6 @@ services:
 
 networks:
   nginx:
+
+volumes:
+  k3s:

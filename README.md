@@ -105,6 +105,7 @@ options together to use S3-compatible object storage instead.
 | Variable             | Description                                                         | Default |
 | -------------------- | ------------------------------------------------------------------- | ------- |
 | `NOTES_MAX_PER_USER` | Maximum number of notes a single user may create                    | `20`    |
+| `K8S_ENABLED`        | Enable the [Kubernetes controller](#kubernetes)                     | `false` |
 | `ASSETLINKS`         | JSON served at `/.well-known/assetlinks.json` for Android App Links | `{}`    |
 
 See `backend/src/config.rs` for all configuration options.
@@ -123,6 +124,7 @@ positron oauth-client <subcommand>   # manage OAuth clients
 positron oauth-scope <subcommand>    # manage OAuth scopes
 positron oauth-policy <subcommand>   # manage OAuth policies
 positron apod <subcommand>           # APOD maintenance (e.g. fix-s3)
+positron crds [--apply]              # print or install the Kubernetes CRDs
 ```
 
 Run any command with `--help` for its subcommands and flags, e.g.:
@@ -131,6 +133,57 @@ Run any command with `--help` for its subcommands and flags, e.g.:
 positron group --help
 positron group create <name>
 ```
+
+## Kubernetes
+
+With `K8S_ENABLED=true` the server also runs a controller that syncs custom
+resources into Positron. They cover what the CLI can create, and can be used
+together with the UI. It uses the in-cluster service account or `KUBECONFIG`.
+
+| Kind                | Purpose                                                   |
+| ------------------- | --------------------------------------------------------- |
+| `Group`             | Group with optional permissions                           |
+| `GroupMembership`   | Adds one user (by email) to one group                     |
+| `OAuthPolicy`       | Claim whose value depends on the groups of the user       |
+| `OAuthScope`        | Scope with its policies                                   |
+| `OAuthClient`       | OAuth client, its id and secret are written to a Secret   |
+| `OAuthClientAccess` | Allows one group or one user (by email) to use one client |
+
+See [`backend/tests/k8s-samples.yaml`](backend/tests/k8s-samples.yaml) for an example of every kind.
+All of them are namespaced and are watched in all namespaces.
+
+```bash
+positron crds | kubectl apply -f -   # or: positron crds --apply
+kubectl get oauthclients -A          # READY and REASON show the result
+```
+
+- **References** use the names from Positron (scopes use the scope, users the
+  email). A resource with a missing reference waits for it, so the order does
+  not matter.
+- **The resource wins** over changes made in the UI, at the latest after 5
+  minutes. Omitted optional fields are not managed and keep the value from the
+  UI. Members and client access that no resource describes are never touched.
+- **Existing objects** are only taken over with `adopt: true`. Adopting a client
+  replaces its secret, unless the Secret already contains the current one.
+- **Deleting** a resource deletes the object in Positron, unless
+  `deletionPolicy: Retain` is set. A deleted `GroupMembership` or
+  `OAuthClientAccess` removes the link even if it already existed in the UI. The
+  admin group, its last member and the default scopes are never removed.
+- **Client secrets**: the Secret is the source of truth. Delete it to generate a
+  new client secret, or edit it to set your own. Changes are picked up within 5
+  minutes, or immediately if the `OAuthClient` changes. The Secret is deleted
+  together with its `OAuthClient`. A Secret that already exists is only used
+  with the annotation `positron.profidev.io/client: <OAuthClient name>`.
+
+> [!WARNING]
+> Positron does not check who created a resource. Everyone who may create or
+> edit these resources in any namespace can grant themselves every permission,
+> which makes them an admin of Positron. Restrict access with Kubernetes RBAC.
+
+The service account needs `get`, `list`, `watch`, `patch` and `update` on the
+resources, their `status` and `finalizers`, and `get`, `create` and `patch` on
+Secrets, in all namespaces. `crds --apply` needs `get`, `list`, `watch`,
+`create` and `patch` on `customresourcedefinitions`.
 
 ## Mobile / Desktop App
 
@@ -164,7 +217,7 @@ A reproducible toolchain is provided via [devenv](https://devenv.sh/) /
 ### Running with Docker Compose
 
 The included `docker-compose.yml` starts the backend (with hot reload), the
-frontend dev server, and a PostgreSQL database:
+frontend dev server, a PostgreSQL database, and a Kubernetes API (k3s):
 
 ```bash
 docker compose up -d
@@ -175,3 +228,22 @@ The services are then available at:
 - **Frontend and Backend**: `http://localhost:5175` (backend at `/api`)
 - **Frontend Websocket**: `http://localhost:5176` (for vite dev server)
 - **PostgreSQL**: `localhost:9302` (only needed for direct database access or debugging)
+
+### Testing the Kubernetes controller locally
+
+The backend from Docker Compose always runs with the controller enabled and
+installs the CRDs on every start. The cluster has its own kubeconfig, which the
+devenv shell selects automatically:
+
+```bash
+export KUBECONFIG=$PWD/dev/k8s/kubeconfig   # only without devenv
+kubectl apply -f backend/tests/k8s-samples.yaml
+kubectl get oauthclients,groupmemberships
+```
+
+It only runs the Kubernetes API, pods are never started. Its state is in the
+`k3s` volume. If you delete that volume, objects it created stay in the
+database and need `adopt: true` to be managed again.
+
+The `k8s_*` tests start their own cluster and only need Docker:
+`cargo nextest run --features test k8s_`.

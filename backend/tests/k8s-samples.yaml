@@ -1,0 +1,75 @@
+# One resource of every kind. Used by the k8s tests and to try the controller locally.
+# The GroupMembership stays pending until a user with that email exists.
+apiVersion: positron.profidev.io/v1alpha1
+kind: Group
+metadata:
+  name: grafana
+spec:
+  name: Grafana
+---
+apiVersion: positron.profidev.io/v1alpha1
+kind: Group
+metadata:
+  name: grafana-admin
+spec:
+  name: Grafana Admin
+  permissions: []
+---
+apiVersion: positron.profidev.io/v1alpha1
+kind: GroupMembership
+metadata:
+  name: grafana-admin
+spec:
+  group: Grafana Admin
+  user: admin@example.com
+---
+apiVersion: positron.profidev.io/v1alpha1
+kind: OAuthPolicy
+metadata:
+  name: grafana
+spec:
+  name: Grafana
+  claim: role
+  default: Viewer
+  mappings:
+    - group: Grafana Admin
+      value: Admin
+---
+apiVersion: positron.profidev.io/v1alpha1
+kind: OAuthScope
+metadata:
+  name: grafana
+spec:
+  name: Grafana
+  scope: grafana
+  policies:
+    - Grafana
+---
+apiVersion: positron.profidev.io/v1alpha1
+kind: OAuthClient
+metadata:
+  name: grafana
+spec:
+  name: Grafana
+  redirectUri: https://grafana.example.com/login/generic_oauth
+  scopes: [openid, profile, email, grafana]
+  secret:
+    name: grafana-oidc
+    clientIdKey: GF_AUTH_GENERIC_OAUTH_CLIENT_ID
+    clientSecretKey: GF_AUTH_GENERIC_OAUTH_CLIENT_SECRET
+---
+apiVersion: positron.profidev.io/v1alpha1
+kind: OAuthClientAccess
+metadata:
+  name: grafana
+spec:
+  client: Grafana
+  group: Grafana
+---
+apiVersion: positron.profidev.io/v1alpha1
+kind: OAuthClientAccess
+metadata:
+  name: grafana-admin
+spec:
+  client: Grafana
+  group: Grafana Admin

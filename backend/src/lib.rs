@@ -25,6 +25,7 @@ mod auth;
 mod cli;
 mod config;
 mod db;
+mod k8s;
 mod notes;
 mod oauth;
 mod oauth_management;
@@ -102,6 +103,14 @@ async fn state(mut router: ApiRouter, config: Config) -> ApiRouter {
 
   let storage = storage::state(&config).await;
   let (state, updater) = UpdateState::<UpdateMessage>::init().await;
+
+  if config.k8s_enabled {
+    k8s::spawn(
+      db.clone(),
+      updater.clone(),
+      config.auth.auth_pepper.clone().into_bytes(),
+    );
+  }
 
   router = endpoints::user::state(router);
   router = user::state(router, db.clone());
