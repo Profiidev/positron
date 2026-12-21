@@ -18,3 +18,6 @@ devenv.local.nix
 /.android/
 /test/
 /result
+
+# Local Kubernetes cluster
+/dev/k8s/kubeconfig

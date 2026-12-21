@@ -41,10 +41,11 @@ use reqwest::{Client, RequestBuilder, Response, StatusCode};
 use rsa::{PublicKey, pkcs1::DecodeRsaPublicKey};
 use serde_json::Value;
 use testcontainers_modules::{
+  k3s::{K3s, KUBE_SECURE_PORT},
   postgres::Postgres,
   testcontainers::{
     ContainerAsync, GenericImage, ImageExt,
-    core::{ContainerPort, WaitFor},
+    core::{CgroupnsMode, ContainerPort, ExecCommand, WaitFor},
     runners::AsyncRunner,
   },
 };
@@ -77,6 +78,7 @@ pub fn prepare_env() {
 pub enum TestContainer {
   Postgres(ContainerAsync<Postgres>),
   S3(ContainerAsync<GenericImage>),
+  K3s(ContainerAsync<K3s>),
 }
 
 /// A running test server plus a client (with a hand-rolled cookie jar).
@@ -140,6 +142,49 @@ impl TestServer {
       std::env::set_var("S3_FORCE_PATH_STYLE", "true");
     }
     TestServer::boot(vec![TestContainer::S3(container)]).await
+  }
+
+  /// Boot a fresh server with the Kubernetes controller enabled against a
+  /// throwaway k3s cluster. `KUBECONFIG` points to that cluster afterwards.
+  pub async fn start_k8s() -> TestServer {
+    prepare_env();
+    let container = K3s::default()
+      .with_tag("v1.34.1-k3s1")
+      .with_privileged(true)
+      .with_cgroupns_mode(CgroupnsMode::Host)
+      .start()
+      .await
+      .expect("start k3s container");
+    let mut kubeconfig = container
+      .exec(ExecCommand::new(["cat", "/etc/rancher/k3s/k3s.yaml"]))
+      .await
+      .expect("read kubeconfig");
+    let kubeconfig = String::from_utf8(kubeconfig.stdout_to_vec().await.unwrap()).unwrap();
+    let port = container
+      .get_host_port_ipv4(KUBE_SECURE_PORT)
+      .await
+      .unwrap();
+    let path = std::env::temp_dir().join(format!("positron-kubeconfig-{}", Uuid::new_v4()));
+    std::fs::write(
+      &path,
+      kubeconfig.replace("127.0.0.1:6443", &format!("127.0.0.1:{port}")),
+    )
+    .unwrap();
+    unsafe {
+      std::env::set_var("KUBECONFIG", &path);
+      std::env::set_var("K8S_ENABLED", "true");
+    }
+
+    // nextest sets the variable if the tests run from an archive
+    let bin = std::env::var("NEXTEST_BIN_EXE_backend")
+      .unwrap_or_else(|_| env!("CARGO_BIN_EXE_backend").to_string());
+    let status = std::process::Command::new(bin)
+      .args(["crds", "--apply"])
+      .status()
+      .expect("run crds command");
+    assert!(status.success(), "crds --apply failed");
+
+    TestServer::boot(vec![TestContainer::K3s(container)]).await
   }
 
   async fn boot(containers: Vec<TestContainer>) -> TestServer {
@@ -259,6 +304,18 @@ impl TestServer {
     self
       .send(self.client.post(self.url(path)).json(&body))
       .await
+  }
+
+  /// POST a form with HTTP basic auth and no cookies (OAuth token endpoint).
+  pub async fn post_form(&self, path: &str, auth: (&str, &str), form: &[(&str, &str)]) -> Response {
+    self
+      .client
+      .post(self.url(path))
+      .basic_auth(auth.0, Some(auth.1))
+      .form(form)
+      .send()
+      .await
+      .expect("request failed")
   }
 
   pub async fn put(&self, path: &str, body: Value) -> Response {

@@ -18,7 +18,7 @@ mod oauth_scope;
 
 #[derive(Parser)]
 pub struct Cli {
-  #[clap(long, env)]
+  #[clap(long, env, default_value = "")]
   db_url: String,
   #[clap(long, env)]
   log_level: Option<LevelFilter>,
@@ -30,6 +30,12 @@ pub struct Cli {
 #[derive(Subcommand)]
 enum Commands {
   Serve,
+  /// Print the Kubernetes CRDs as a manifest for `kubectl apply -f -`
+  Crds {
+    /// Apply the CRDs to the current cluster instead of printing them
+    #[clap(long)]
+    apply: bool,
+  },
   Group {
     #[command(subcommand)]
     command: GroupCommands,
@@ -59,6 +65,7 @@ impl Cli {
       _ => {
         if let Err(e) = self.cli().await {
           error!("Error executing command: {e}");
+          std::process::exit(1);
         }
       }
     }
@@ -68,11 +75,15 @@ impl Cli {
     let log_level = self.log_level.unwrap_or(Config::default().base.log_level);
     init_logging_stderr(log_level);
 
-    let db = connect_db(&Default::default(), &self.db_url).await;
+    if let Commands::Crds { apply } = &self.command {
+      return crate::k8s::crds(*apply).await;
+    }
 
     if self.db_url.is_empty() {
       panic!("Database URL (DB_URL) must be set");
     }
+
+    let db = connect_db(&Default::default(), &self.db_url).await;
 
     match &self.command {
       Commands::Group { command } => command.run(db).await?,
@@ -80,7 +91,7 @@ impl Cli {
       Commands::OauthPolicy { command } => command.run(db).await?,
       Commands::OauthScope { command } => command.run(db).await?,
       Commands::Apod { command } => command.run(db).await?,
-      Commands::Serve => unreachable!(),
+      Commands::Serve | Commands::Crds { .. } => unreachable!(),
     }
 
     Ok(())

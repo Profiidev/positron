@@ -250,7 +250,7 @@ impl<'db> OauthClientTable<'db> {
     res.ok_or(DbErr::RecordNotFound("Not Found".into()))
   }
 
-  async fn add_users_to_client(&self, client_id: Uuid, users: Vec<Uuid>) -> Result<(), DbErr> {
+  pub async fn add_users_to_client(&self, client_id: Uuid, users: Vec<Uuid>) -> Result<(), DbErr> {
     let mut models = Vec::new();
 
     for user_id in users {
