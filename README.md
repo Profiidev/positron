@@ -168,7 +168,8 @@ kubectl get oauthclients -A          # READY and REASON show the result
 - **Existing objects** are only taken over with `adopt: true`. Adopting a client
   replaces its secret, unless the Secret already contains the current one.
 - **Deleting** a resource deletes the object in Positron, unless
-  `deletionPolicy: Retain` is set. A deleted `GroupMembership` or
+  `deletionPolicy: Retain` is set. `deletionPolicy: DeleteCreated` only deletes
+  objects the resource created and keeps adopted ones. A deleted `GroupMembership` or
   `OAuthClientAccess` removes the link even if it already existed in the UI. The
   admin group, its last member and the default scopes are never removed.
 - **Client secrets**: the Secret is the source of truth. Delete it to generate a

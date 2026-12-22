@@ -502,6 +502,19 @@ async fn k8s_adoption_of_existing_objects() {
     .wait_reason("OAuthClient", "second", "Conflict")
     .await;
 
+  // an adopted group stays, a created one goes
+  let adopted = json!({ "name": "Team", "adopt": true, "deletionPolicy": "DeleteCreated" });
+  cluster.apply("Group", "team", adopted).await;
+  assert_eq!(json!(cluster.ready("Group", "team").await), group);
+  let created = json!({ "name": "Fresh", "adopt": true, "deletionPolicy": "DeleteCreated" });
+  cluster.apply("Group", "fresh", created).await;
+  let fresh = cluster.ready("Group", "fresh").await;
+  cluster.delete("Group", "team").await;
+  cluster.delete("Group", "fresh").await;
+  get(&server, &format!("/group/{}", group.as_str().unwrap())).await;
+  let resp = server.get(&format!("/group/{fresh}")).await;
+  assert_eq!(resp.status(), StatusCode::NOT_FOUND);
+
   let admins = json!({ "name": "Admin", "adopt": true });
   cluster.apply("Group", "admins", admins).await;
   cluster.wait_reason("Group", "admins", "Conflict").await;

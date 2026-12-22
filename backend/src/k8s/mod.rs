@@ -163,6 +163,16 @@ trait Managed:
     }
   }
 
+  /// Whether the resource created its row rather than adopting an existing one. New rows get
+  /// the uid of the resource as id, see [`Managed::row_id`].
+  fn created(&self) -> bool {
+    let uid = self.meta().uid.as_deref().and_then(|uid| uid.parse().ok());
+    self
+      .status()
+      .and_then(|status| status.id)
+      .is_none_or(|id| Some(id) == uid)
+  }
+
   fn link(&self) -> Option<(Uuid, Uuid)> {
     let status = self.status()?;
     Some((status.id?, status.member_id?))
@@ -294,6 +304,11 @@ impl Managed for OAuthClient {
 impl Managed for GroupMembership {
   const KIND: ManagedKind = ManagedKind::GroupMembership;
 
+  // links are never adopted, their status id names the linked object
+  fn created(&self) -> bool {
+    true
+  }
+
   fn fields(&self) -> Vec<&'static str> {
     vec![]
   }
@@ -317,6 +332,11 @@ impl Managed for GroupMembership {
 
 impl Managed for OAuthClientAccess {
   const KIND: ManagedKind = ManagedKind::OAuthClientAccess;
+
+  // links are never adopted, their status id names the linked object
+  fn created(&self) -> bool {
+    true
+  }
 
   fn fields(&self) -> Vec<&'static str> {
     vec![]
@@ -367,7 +387,12 @@ async fn reconcile<K: Managed>(object: Arc<K>, ctx: Arc<Context>) -> Result<Acti
     match event {
       finalizer::Event::Apply(object) => apply(&api, &*object, &ctx).await,
       finalizer::Event::Cleanup(object) => {
-        if object.deletion_policy() == DeletionPolicy::Delete {
+        let delete = match object.deletion_policy() {
+          DeletionPolicy::Delete => true,
+          DeletionPolicy::DeleteCreated => object.created(),
+          DeletionPolicy::Retain => false,
+        };
+        if delete {
           object.delete(&ctx).await?;
         }
         if let Some(old) = ctx.managed.remove(&object.uid().unwrap_or_default()) {
