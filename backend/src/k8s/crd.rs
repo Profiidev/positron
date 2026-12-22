@@ -15,6 +15,8 @@ pub enum DeletionPolicy {
   #[default]
   Delete,
   Retain,
+  /// Delete the object only if the resource created it, keep an adopted one.
+  DeleteCreated,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq, JsonSchema)]
