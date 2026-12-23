@@ -168,6 +168,7 @@ export const notes = {
       can_edit: true,
       id: 'note-1',
       is_owner: true,
+      last_updated: '2024-01-02T00:00:00Z',
       owner: simpleUser,
       preview: 'First note preview',
       shared_with: [],
@@ -179,10 +180,21 @@ export const notes = {
       can_edit: true,
       id: 'note-1',
       is_owner: true,
+      last_updated: '2024-01-02T00:00:00Z',
       owner: simpleUser,
       preview: 'First note preview',
       shared_with: [],
       title: 'My First Note'
+    },
+    {
+      can_edit: false,
+      id: 'note-shared',
+      is_owner: false,
+      last_updated: '2024-01-01T00:00:00Z',
+      owner: { id: 'user-2', name: 'Cara User' },
+      preview: 'Shared note preview',
+      shared_with: [],
+      title: 'Team Plan'
     }
   ],
   empty: [] as unknown[]

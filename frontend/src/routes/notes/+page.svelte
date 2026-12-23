@@ -96,7 +96,7 @@
   </div>
   <ScrollArea.ScrollArea orientation="vertical" class="mt-4 min-h-0 grow">
     <div
-      class="grid grid-cols-[repeat(auto-fill,minmax(16rem,1fr))] gap-4 pr-4"
+      class="grid grid-cols-[repeat(auto-fill,minmax(16rem,1fr))] gap-4 p-1 pr-4"
     >
       {#if notes}
         {#each notes as note (note.id)}

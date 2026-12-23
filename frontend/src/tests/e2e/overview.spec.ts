@@ -14,8 +14,53 @@ test.beforeEach(async ({ context }) => {
 test('overview page renders inside the app shell', async ({ page }) => {
   await gotoReady(page, '/');
 
-  await expect(page.getByRole('main').getByText('Overview')).toBeVisible();
+  await expect(
+    page.getByRole('heading', { name: 'Welcome back, Ada Admin' })
+  ).toBeVisible();
   await expectNoHorizontalOverflow(page);
+});
+
+test('overview shows recent and shared notes', async ({ page }) => {
+  await gotoReady(page, '/');
+  const main = page.getByRole('main');
+
+  await expect(
+    main.getByRole('link', { name: /My First Note/ })
+  ).toHaveAttribute('href', '/notes/note-1');
+  await expect(main.getByRole('link', { name: /Team Plan/ })).toHaveAttribute(
+    'href',
+    '/notes/note-shared'
+  );
+  await expect(main.getByText(/by Cara User/)).toBeVisible();
+});
+
+test('overview shows the daily apod and security info', async ({ page }) => {
+  await gotoReady(page, '/');
+  const main = page.getByRole('main');
+
+  await expect(main.getByText('Picture of the day')).toBeVisible();
+  await expect(main.getByText('Spiral Galaxy')).toBeVisible();
+  await expect(main.locator('a[href="/apod/2024-01-02"]')).toBeAttached();
+
+  await expect(main.getByText('Active sessions')).toBeVisible();
+  // The mock admin has a passkey but TOTP disabled.
+  await expect(
+    main.getByText('Enable 2FA for extra protection.')
+  ).toBeVisible();
+});
+
+test('overview empty state', async ({ context, page }) => {
+  await setupSession(context, 'empty');
+  await gotoReady(page, '/');
+  const main = page.getByRole('main');
+
+  await expect(main.getByText('No notes yet')).toBeVisible();
+  await expect(main.getByText('No notes shared with you yet')).toBeVisible();
+  // Daily random apod answers 410 in the empty scenario: card hidden.
+  await expect(main.getByText('Picture of the day')).toHaveCount(0);
+  await expect(
+    main.getByText('Add a passkey or enable 2FA to secure your account.')
+  ).toBeVisible();
 });
 
 test('sidebar wires up the navigation targets', async ({ page }) => {
@@ -40,7 +85,11 @@ test('sidebar wires up the navigation targets', async ({ page }) => {
 test('navigating to notes from the sidebar works', async ({ page }) => {
   await gotoReady(page, '/');
   await openSidebar(page);
-  await page.locator('a[href="/notes"]').first().click();
+  // Scope to the sidebar: the page body also links to /notes ("View all").
+  await page
+    .locator('[data-sidebar="sidebar"] a[href="/notes"]')
+    .first()
+    .click();
 
   await expect(page).toHaveURL(/\/notes/);
   await expect(page.getByRole('heading', { name: 'Notes' })).toBeVisible();
