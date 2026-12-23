@@ -9,7 +9,10 @@ import { expectPageFits } from '#test_helpers/layout.ts';
  * from `playwright.config.ts`, so each entry below is checked on every viewport.
  */
 const pages: { path: string; ready: (page: Page) => Locator }[] = [
-  { path: '/', ready: (p) => p.getByRole('main').getByText('Overview') },
+  {
+    path: '/',
+    ready: (p) => p.getByRole('heading', { name: 'Welcome back, Ada Admin' })
+  },
 
   { path: '/notes', ready: (p) => p.getByRole('heading', { name: 'Notes' }) },
   {
