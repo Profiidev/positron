@@ -19,9 +19,9 @@ test.describe('password change', () => {
     // oxlint-disable-line capitalization-comments, oxfmt-disable-line
     await page
       .getByPlaceholder('New Password', { exact: true })
-      .fill('newsecret');
+      .fill('newsecret123');
     // oxlint-disable-line capitalization-comments, oxfmt-disable-line
-    await page.getByPlaceholder('Confirm New Password').fill('newsecret');
+    await page.getByPlaceholder('Confirm New Password').fill('newsecret123');
     // oxlint-disable-line capitalization-comments, oxfmt-disable-line
     await page.getByRole('button', { name: 'Change Password' }).last().click();
 
@@ -38,7 +38,7 @@ test.describe('password change', () => {
     // oxlint-disable-line capitalization-comments, oxfmt-disable-line
     await page
       .getByPlaceholder('New Password', { exact: true })
-      .fill('newsecret');
+      .fill('newsecret123');
     // oxlint-disable-line capitalization-comments, oxfmt-disable-line
     await page.getByPlaceholder('Confirm New Password').fill('different');
     // oxlint-disable-line capitalization-comments, oxfmt-disable-line

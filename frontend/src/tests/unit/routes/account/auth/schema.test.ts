@@ -28,14 +28,24 @@ describe('passkey schemas', () => {
 
 describe('passwordChange schema', () => {
   it('requires both fields', () => {
+    const pw = 'long-enough-pw';
     expect(
-      passwordChange.safeParse({ password: 'a', password_confirm: 'a' }).success
+      passwordChange.safeParse({ password: pw, password_confirm: pw }).success
     ).toBe(true);
     expect(
       passwordChange.safeParse({ password: '', password_confirm: 'a' }).success
     ).toBe(false);
     expect(
       passwordChange.safeParse({ password: 'a', password_confirm: '' }).success
+    ).toBe(false);
+  });
+
+  it('rejects a new password shorter than twelve characters', () => {
+    expect(
+      passwordChange.safeParse({
+        password: 'elevenchars',
+        password_confirm: 'elevenchars'
+      }).success
     ).toBe(false);
   });
 });
