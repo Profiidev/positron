@@ -832,7 +832,7 @@ dependencies = [
 
 [[package]]
 name = "backend"
-version = "0.4.2"
+version = "0.4.3"
 dependencies = [
  "aide",
  "argon2",
@@ -6108,7 +6108,7 @@ dependencies = [
 
 [[package]]
 name = "positron"
-version = "0.4.2"
+version = "0.4.3"
 dependencies = [
  "anyhow",
  "async-channel",
