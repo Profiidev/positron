@@ -39,7 +39,7 @@ test.describe('first-run setup', () => {
     await expect(username).toBeVisible();
     await username.fill('Admin');
     await page.getByPlaceholder('Enter email').fill('admin@example.com');
-    await page.getByPlaceholder('Enter password').fill('supersecret');
+    await page.getByPlaceholder('Enter password').fill('supersecret1');
 
     await page.getByRole('button', { name: 'Finish' }).click();
 
