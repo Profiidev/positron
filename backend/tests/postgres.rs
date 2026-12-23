@@ -127,7 +127,10 @@ async fn pg_note_share_public_and_transfer_flow() {
 
   server.clear_cookies();
   assert_eq!(
-    server.login(&viewer_email, "viewerpassword1").await.status(),
+    server
+      .login(&viewer_email, "viewerpassword1")
+      .await
+      .status(),
     StatusCode::OK
   );
   let info: Value = server
