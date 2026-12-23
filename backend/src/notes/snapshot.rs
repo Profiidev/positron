@@ -1100,7 +1100,7 @@ mod test {
     let s = setup().await;
     let storage = crate::storage::test::init_test_storage().await;
     let (update_state, updater) = UpdateState::<UpdateMessage>::init().await;
-    let (_session, mut rx) = update_state.create_session(s.user).await;
+    let (_session, mut rx) = update_state.create_session(s.user).await.unwrap();
     let note = s.db.notes().create(s.user, "T".into()).await.unwrap();
     let now = Utc.with_ymd_and_hms(2024, 6, 1, 12, 0, 0).unwrap();
 
@@ -1154,7 +1154,7 @@ mod test {
     let s = setup().await;
     let storage = crate::storage::test::init_test_storage().await;
     let (update_state, updater) = UpdateState::<UpdateMessage>::init().await;
-    let (_session, mut rx) = update_state.create_session(s.user).await;
+    let (_session, mut rx) = update_state.create_session(s.user).await.unwrap();
     let note_a = s.db.notes().create(s.user, "A".into()).await.unwrap();
     let note_b = s.db.notes().create(s.user, "B".into()).await.unwrap();
     let now = Utc.with_ymd_and_hms(2024, 6, 1, 12, 0, 0).unwrap();
@@ -1213,8 +1213,8 @@ mod test {
     let (update_state, updater) = UpdateState::<UpdateMessage>::init().await;
     let owner_b = insert_user(&s.db, "owner-b", "b@x.com").await;
 
-    let (_session_a, mut rx_a) = update_state.create_session(s.user).await;
-    let (_session_b, mut rx_b) = update_state.create_session(owner_b).await;
+    let (_session_a, mut rx_a) = update_state.create_session(s.user).await.unwrap();
+    let (_session_b, mut rx_b) = update_state.create_session(owner_b).await.unwrap();
 
     let note_a = s.db.notes().create(s.user, "A".into()).await.unwrap();
     let note_b = s.db.notes().create(owner_b, "B".into()).await.unwrap();
@@ -1277,7 +1277,7 @@ mod test {
     let s = setup().await;
     let storage = crate::storage::test::init_test_storage().await;
     let (update_state, updater) = UpdateState::<UpdateMessage>::init().await;
-    let (_session, mut rx) = update_state.create_session(s.user).await;
+    let (_session, mut rx) = update_state.create_session(s.user).await.unwrap();
     let note = s.db.notes().create(s.user, "T".into()).await.unwrap();
     let now = Utc.with_ymd_and_hms(2024, 6, 1, 12, 0, 0).unwrap();
 

@@ -283,7 +283,7 @@ test.describe('reset password', () => {
   test('rejects mismatched passwords', async ({ page }) => {
     await gotoReady(page, '/password/reset?token=abc123');
 
-    await page.getByPlaceholder('Enter your new password').fill('supersecret');
+    await page.getByPlaceholder('Enter your new password').fill('supersecret1');
     await page
       .getByPlaceholder('Confirm your new password')
       .fill('different-secret');
@@ -305,7 +305,7 @@ test.describe('reset password', () => {
       .click();
 
     await expect(
-      page.getByText('Password must be at least 6 characters long')
+      page.getByText('Password must be at least 12 characters long.')
     ).toBeVisible();
   });
 });

@@ -18,7 +18,7 @@ async fn totp_setup_login_and_remove_flow() {
   let (server, _) = TestServer::start_with_admin().await;
 
   // TOTP management requires special access.
-  let resp = server.special_access("hunter2pass").await;
+  let resp = server.special_access("hunter2password").await;
   assert_eq!(resp.status(), StatusCode::OK);
 
   // Begin enrollment and read the shared secret.
@@ -52,7 +52,7 @@ async fn totp_setup_login_and_remove_flow() {
 
   // Logging in now withholds the user id and requires a second factor.
   server.clear_cookies();
-  let resp = server.login("admin@example.com", "hunter2pass").await;
+  let resp = server.login("admin@example.com", "hunter2password").await;
   assert_eq!(resp.status(), StatusCode::OK);
   let body: Value = resp.json().await.unwrap();
   assert!(body["user"].is_null());
@@ -67,7 +67,7 @@ async fn totp_setup_login_and_remove_flow() {
   assert_eq!(resp.status(), StatusCode::OK);
 
   // With a full session we can elevate again and remove TOTP.
-  let resp = server.special_access("hunter2pass").await;
+  let resp = server.special_access("hunter2password").await;
   assert_eq!(resp.status(), StatusCode::OK);
   let resp = server
     .post("/auth/totp/remove", serde_json::json!({}))

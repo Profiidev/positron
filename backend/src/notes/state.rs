@@ -969,8 +969,8 @@ mod note_editing_test {
     let editing = NoteEditing::init(storage, updater);
     let state = editing.get_or_open_note(note_id, &db).await.unwrap();
 
-    let (_owner_sid, mut owner_rx) = update_state.create_session(owner).await;
-    let (_shared_sid, mut shared_rx) = update_state.create_session(shared).await;
+    let (_owner_sid, mut owner_rx) = update_state.create_session(owner).await.unwrap();
+    let (_shared_sid, mut shared_rx) = update_state.create_session(shared).await.unwrap();
 
     state.save(&db, note_id).await.unwrap();
 

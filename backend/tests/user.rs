@@ -61,7 +61,7 @@ async fn password_change_flow() {
   let (server, _) = TestServer::start_with_admin().await;
 
   // Password change requires a "special access" (re-auth) token.
-  let resp = server.special_access("hunter2pass").await;
+  let resp = server.special_access("hunter2password").await;
   assert_eq!(resp.status(), StatusCode::OK);
 
   let new_pw = server.encrypt_password("brandnewpass").await;
@@ -79,17 +79,17 @@ async fn password_change_flow() {
   assert_eq!(resp.status(), StatusCode::OK);
 
   server.clear_cookies();
-  let resp = server.login("admin@example.com", "hunter2pass").await;
+  let resp = server.login("admin@example.com", "hunter2password").await;
   assert_eq!(resp.status(), StatusCode::UNAUTHORIZED);
 }
 
 #[tokio::test]
 async fn password_change_mismatch_conflicts() {
   let (server, _) = TestServer::start_with_admin().await;
-  server.special_access("hunter2pass").await;
+  server.special_access("hunter2password").await;
 
-  let a = server.encrypt_password("passwordone").await;
-  let b = server.encrypt_password("passwordtwo").await;
+  let a = server.encrypt_password("passwordone1").await;
+  let b = server.encrypt_password("passwordtwo2").await;
   let resp = server
     .post(
       "/auth/password/change",

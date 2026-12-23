@@ -32,7 +32,7 @@ async fn login_adds_a_second_session_with_one_current() {
   let (server, _) = TestServer::start_with_admin().await;
 
   // logging in again over the same jar creates a new session and swaps the cookie
-  let resp = server.login("admin@example.com", "hunter2pass").await;
+  let resp = server.login("admin@example.com", "hunter2password").await;
   assert_eq!(resp.status(), StatusCode::OK);
 
   let sessions = list_sessions(&server).await;
@@ -46,7 +46,7 @@ async fn session_metadata_is_persisted() {
   let (server, _) = TestServer::start_with_admin().await;
   server.clear_cookies();
 
-  let encrypted = server.encrypt_password("hunter2pass").await;
+  let encrypted = server.encrypt_password("hunter2password").await;
   let resp = server
     .post(
       "/auth/password/authenticate",
@@ -72,7 +72,7 @@ async fn session_metadata_is_persisted() {
 async fn revoke_non_current_session_keeps_login() {
   let (server, _) = TestServer::start_with_admin().await;
   // create a second (now current) session; the setup session becomes non-current
-  server.login("admin@example.com", "hunter2pass").await;
+  server.login("admin@example.com", "hunter2password").await;
 
   let sessions = list_sessions(&server).await;
   let stale = sessions.iter().find(|s| s["current"] == false).unwrap();
@@ -163,7 +163,7 @@ async fn logout_revokes_current_session() {
       .status()
       .is_success()
   );
-  server.login("admin@example.com", "hunter2pass").await;
+  server.login("admin@example.com", "hunter2password").await;
   assert_eq!(list_sessions(&server).await.len(), 1);
 }
 

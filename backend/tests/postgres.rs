@@ -46,7 +46,7 @@ async fn pg_boot_setup_and_login() {
   let (server, admin) = TestServer::with_admin(TestServer::start_pg().await).await;
 
   server.clear_cookies();
-  let resp = server.login("admin@example.com", "hunter2pass").await;
+  let resp = server.login("admin@example.com", "hunter2password").await;
   assert_eq!(resp.status(), StatusCode::OK);
 
   let info: Value = server.get("/user/info").await.json().await.unwrap();
@@ -56,7 +56,7 @@ async fn pg_boot_setup_and_login() {
 #[tokio::test]
 async fn pg_note_share_public_and_transfer_flow() {
   let (server, _) = TestServer::with_admin(TestServer::start_pg().await).await;
-  let (viewer, viewer_email) = create_user(&server, "viewer", "viewerpass1").await;
+  let (viewer, viewer_email) = create_user(&server, "viewer", "viewerpassword1").await;
   let note = create_note(&server, "PG note").await;
 
   // share (enum insert inside a transaction)
@@ -127,7 +127,10 @@ async fn pg_note_share_public_and_transfer_flow() {
 
   server.clear_cookies();
   assert_eq!(
-    server.login(&viewer_email, "viewerpass1").await.status(),
+    server
+      .login(&viewer_email, "viewerpassword1")
+      .await
+      .status(),
     StatusCode::OK
   );
   let info: Value = server
