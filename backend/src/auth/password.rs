@@ -13,7 +13,9 @@ use centaurus::{
 };
 use http::StatusCode;
 use schemars::JsonSchema;
+use sea_orm::DbErr;
 use serde::{Deserialize, Serialize};
+use subtle::ConstantTimeEq;
 use tracing::instrument;
 use uuid::Uuid;
 
@@ -24,6 +26,13 @@ use crate::{
   },
   db::DBTrait,
 };
+
+/// Salt of the hash computed for unknown emails.
+const DUMMY_SALT: &str = "cG9zaXRyb24tZHVtbXk";
+
+fn hash_matches(hash: &str, stored: &str) -> bool {
+  hash.as_bytes().ct_eq(stored.as_bytes()).into()
+}
 
 pub fn router(rate_limiter: &mut RateLimiter) -> ApiRouter {
   ApiRouter::new()
@@ -61,12 +70,17 @@ async fn authenticate(
   mut cookies: CookieJar,
   Json(req): Json<LoginReq>,
 ) -> Result<(CookieJar, TokenRes<AuthRes>)> {
-  let user = db.user_ext().get_user_by_email(&req.email).await?;
-  let hash = state.pw_hash(&user.salt, &req.password)?;
-
-  if hash != user.password {
+  let user = match db.user_ext().get_user_by_email(&req.email).await {
+    Ok(user) => Some(user),
+    Err(DbErr::RecordNotFound(_)) => None,
+    Err(e) => return Err(e.into()),
+  };
+  // unknown emails take the same time and answer as wrong passwords, so accounts can not be probed
+  let salt = user.as_ref().map_or(DUMMY_SALT, |u| u.salt.as_str());
+  let hash = state.pw_hash(salt, &req.password)?;
+  let Some(user) = user.filter(|u| hash_matches(&hash, &u.password)) else {
     bail!(UNAUTHORIZED, "Invalid email or password");
-  }
+  };
 
   let (cookie, totp) = if user.totp.is_some() {
     (other.create_token::<JwtTotpRequired>(user.id)?, true)
@@ -102,7 +116,7 @@ async fn special_access(
   let user = db.user().get_user_by_id(auth.user_id).await?;
   let hash = state.pw_hash(&user.salt, &req.password)?;
 
-  if hash != user.password {
+  if !hash_matches(&hash, &user.password) {
     bail!(UNAUTHORIZED, "Invalid email or password");
   }
 
@@ -127,7 +141,8 @@ async fn change(
   Json(req): Json<PasswordChange>,
 ) -> Result<StatusCode> {
   let user = db.user().get_user_by_id(auth.user_id).await?;
-  let hash = state.pw_hash(&user.salt, &req.password)?;
+  // the new password must be long enough; setting it revokes all sessions issued before
+  let hash = state.new_pw_hash(&user.salt, &req.password)?;
   let hash_confirm = state.pw_hash(&user.salt, &req.password_confirm)?;
 
   if hash != hash_confirm {
@@ -324,8 +339,8 @@ mod test {
         "/change",
         Some(&cookie),
         json!({
-          "password": encrypt(&pw, "newpass"),
-          "password_confirm": encrypt(&pw, "newpass")
+          "password": encrypt(&pw, "newpassword1"),
+          "password_confirm": encrypt(&pw, "newpassword1")
         }),
       ))
       .await
@@ -347,12 +362,68 @@ mod test {
         "/change",
         Some(&cookie),
         json!({
-          "password": encrypt(&pw, "aaa"),
-          "password_confirm": encrypt(&pw, "bbb")
+          "password": encrypt(&pw, "aaaaaaaaaaaa"),
+          "password_confirm": encrypt(&pw, "bbbbbbbbbbbb")
         }),
       ))
       .await
       .unwrap();
     assert_eq!(resp.status(), StatusCode::CONFLICT);
+  }
+
+  #[tokio::test]
+  async fn authenticate_with_unknown_email_answers_like_a_wrong_password() {
+    let db = test_db().await;
+    let pw = password_state().await;
+    let (jwt, other) = jwt_states(&db).await;
+    insert_user(&db, &pw, "secret", None).await;
+    let app = app(db, pw.clone(), jwt, other, updater().await);
+
+    let login = |email: &str, password: &str| {
+      post_req(
+        "/authenticate",
+        None,
+        json!({ "email": email, "password": encrypt(&pw, password), "name": "", "application": "", "operating_system": "" }),
+      )
+    };
+    let unknown = app
+      .clone()
+      .oneshot(login("nobody@x.com", "secret"))
+      .await
+      .unwrap();
+    let wrong = app.oneshot(login("user@x.com", "wrong")).await.unwrap();
+    assert_eq!(unknown.status(), StatusCode::UNAUTHORIZED);
+    assert_eq!(unknown.status(), wrong.status());
+    assert_eq!(
+      axum::body::to_bytes(unknown.into_body(), usize::MAX)
+        .await
+        .unwrap(),
+      axum::body::to_bytes(wrong.into_body(), usize::MAX)
+        .await
+        .unwrap()
+    );
+  }
+
+  #[tokio::test]
+  async fn change_rejects_a_short_password() {
+    let db = test_db().await;
+    let pw = password_state().await;
+    let (jwt, other) = jwt_states(&db).await;
+    let user = insert_user(&db, &pw, "secret", None).await;
+    let cookie = other_cookie::<JwtSpecial>(&other, user);
+    let app = app(db, pw.clone(), jwt, other, updater().await);
+
+    let resp = app
+      .oneshot(post_req(
+        "/change",
+        Some(&cookie),
+        json!({
+          "password": encrypt(&pw, "elevenchars"),
+          "password_confirm": encrypt(&pw, "elevenchars")
+        }),
+      ))
+      .await
+      .unwrap();
+    assert_eq!(resp.status(), StatusCode::BAD_REQUEST);
   }
 }
