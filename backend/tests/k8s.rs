@@ -374,7 +374,7 @@ async fn k8s_generated_secret_keys() {
 async fn k8s_drift_ui_members_and_deletion() {
   let (server, admin) = TestServer::with_admin(TestServer::start_k8s().await).await;
   let cluster = Cluster::connect().await;
-  let encrypted = server.encrypt_password("password123").await;
+  let encrypted = server.encrypt_password("password1234").await;
   let resp = server
     .post(
       "/user/management",

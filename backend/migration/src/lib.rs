@@ -50,6 +50,7 @@ impl MigratorTrait for Migrator {
       Box::new(m20260625_134247_note_last_updated::Migration),
       Box::new(m20260704_120000_recreate_invalid_jwt::Migration),
       Box::new(m20260806_091801_fix_forgein_keys_name::Migration),
+      Box::new(centaurus::db::migrations::m7_user_password_changed_at::Migration),
     ]
   }
 }

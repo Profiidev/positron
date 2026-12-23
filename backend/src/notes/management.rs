@@ -1576,7 +1576,7 @@ mod test {
 
     // a custom updater whose subscriber we can observe
     let (update_state, upd) = UpdateState::<UpdateMessage>::init().await;
-    let (_sid, mut rx) = update_state.create_session(s.user).await;
+    let (_sid, mut rx) = update_state.create_session(s.user).await.unwrap();
 
     let app = app(
       s.db.clone(),

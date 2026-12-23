@@ -247,7 +247,7 @@ async fn share_note_with_edit_access() {
   let (server, _) = TestServer::start_with_admin().await;
 
   let email = format!("{}@example.com", common::unique("viewer"));
-  let password = server.encrypt_password("viewerpass1").await;
+  let password = server.encrypt_password("viewerpassword1").await;
   let resp = server
     .post(
       "/user/management",
@@ -302,7 +302,7 @@ async fn view_only_share_has_can_edit_false() {
   let (server, _) = TestServer::start_with_admin().await;
 
   let email = format!("{}@example.com", common::unique("viewer"));
-  let password = server.encrypt_password("viewerpass1").await;
+  let password = server.encrypt_password("viewerpassword1").await;
   let resp = server
     .post(
       "/user/management",
@@ -343,7 +343,7 @@ async fn view_only_share_has_can_edit_false() {
   assert_eq!(resp.status(), StatusCode::OK);
 
   server.clear_cookies();
-  let resp = server.login(&email, "viewerpass1").await;
+  let resp = server.login(&email, "viewerpassword1").await;
   assert_eq!(resp.status(), StatusCode::OK);
 
   let resp = server.get(&format!("/notes/management/{note_id}")).await;
@@ -512,7 +512,7 @@ async fn transfer_rejects_recipient_at_note_limit() {
   assert_eq!(resp.status(), StatusCode::OK);
 
   server.clear_cookies();
-  let resp = server.login("admin@example.com", "hunter2pass").await;
+  let resp = server.login("admin@example.com", "hunter2password").await;
   assert_eq!(resp.status(), StatusCode::OK);
 
   let resp = server
@@ -542,7 +542,7 @@ async fn edit_share_grants_can_edit_to_shared_user() {
   let (server, _) = TestServer::start_with_admin().await;
 
   let email = format!("{}@example.com", common::unique("editor"));
-  let password = server.encrypt_password("editorpass1").await;
+  let password = server.encrypt_password("editorpassword1").await;
   let resp = server
     .post(
       "/user/management",
@@ -583,7 +583,7 @@ async fn edit_share_grants_can_edit_to_shared_user() {
   assert_eq!(resp.status(), StatusCode::OK);
 
   server.clear_cookies();
-  let resp = server.login(&email, "editorpass1").await;
+  let resp = server.login(&email, "editorpassword1").await;
   assert_eq!(resp.status(), StatusCode::OK);
 
   // the shared editor may modify the note but is still not the owner
