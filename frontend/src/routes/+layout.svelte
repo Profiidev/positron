@@ -23,6 +23,7 @@
     testToken,
     type UserInfo
   } from '#lib/client/index.ts';
+  import { client } from '#lib/client/client.gen.ts';
   import Sidebar from '@profidev/pleiades/components/nav/sidebar/sidebar.svelte';
   import Atom from '@lucide/svelte/icons/atom';
   import { avatarUrl } from '#lib/permissions.svelte.ts';
@@ -51,8 +52,14 @@
     });
   });
 
-  onMount(() => {
-    testToken({ body: getSessionMeta() }).then(async ({ data: dataRaw }) => {
+  let checking = false;
+
+  const checkToken = async (initial: boolean) => {
+    // coalesce bursts of 401s from parallel requests into one check
+    if (checking) return;
+    checking = true;
+    try {
+      const { data: dataRaw } = await testToken({ body: getSessionMeta() });
       let { valid, exp_short } = (dataRaw as
         | { valid: boolean; exp_short: boolean }
         | undefined) ?? {
@@ -84,10 +91,25 @@
         if (exp_short) {
           refreshToken();
         }
-        let user = await data.user;
-        connectWebsocket(user.uuid);
+        if (initial) {
+          let user = await data.user;
+          connectWebsocket(user.uuid);
+        }
       }
-    });
+    } finally {
+      checking = false;
+    }
+  };
+
+  onMount(() => {
+    checkToken(true);
+
+    // a 401 anywhere means the session may be gone: let test_token decide
+    const onResponse = (res: Response) => {
+      if (res.status === 401) void checkToken(false);
+      return res;
+    };
+    client.interceptors.response.use(onResponse);
 
     (async () => {
       let { data: status, error } = await data.setupStatus;
@@ -99,6 +121,8 @@
         blockRedirect = false;
       }
     })();
+
+    return () => client.interceptors.response.eject(onResponse);
   });
 </script>
 
