@@ -213,7 +213,7 @@
           <ScrollArea class="mt-1 grow">
             <Command.Empty>No people found</Command.Empty>
             {#each shareableUsers as user (user.id)}
-              {@const share = shareForUser(user.id)}
+              {const share = $derived(shareForUser(user.id))}
               <Command.Item
                 value={user.name}
                 class="gap-2 [&_svg.cn-command-item-indicator]:hidden!"

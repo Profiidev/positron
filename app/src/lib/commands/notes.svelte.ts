@@ -229,11 +229,9 @@ type WebsocketMessage =
     };
 
 class NoteConnection {
-  private readonly note_id: string;
   private readonly channel_id: string;
 
-  private constructor(note_id: string, channel_id: string) {
-    this.note_id = note_id;
+  private constructor(channel_id: string) {
     this.channel_id = channel_id;
   }
 
@@ -251,7 +249,7 @@ class NoteConnection {
         note: note_id
       });
 
-      return new NoteConnection(note_id, uuid);
+      return new NoteConnection(uuid);
     } catch (error) {
       // oxlint-disable-next-line no-console
       console.error(error);

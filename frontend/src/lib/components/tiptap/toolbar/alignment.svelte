@@ -52,7 +52,7 @@
   >
     <DropdownMenu.Group class="w-40">
       {#each alignmentOptions as option, index (index)}
-        {@const OptionIcon = option.icon}
+        {const OptionIcon = $derived(option.icon)}
         <DropdownMenu.Item onSelect={() => handleAlign(option.value)}>
           <span class="mr-2">
             <OptionIcon class="h-4 w-4" />
@@ -71,7 +71,7 @@
   <DropdownMenu.Root>
     <DropdownMenu.Trigger>
       {#snippet child({ props })}
-        {@const CurrentIcon = currentOption.icon}
+        {const CurrentIcon = $derived(currentOption.icon)}
         <ToolbarOverflowTrigger
           {...props}
           label={currentOption.name}
@@ -87,7 +87,7 @@
     <Tooltip.Root>
       <Tooltip.Trigger>
         {#snippet child({ props })}
-          {@const CurrentIcon = currentOption.icon}
+          {const CurrentIcon = $derived(currentOption.icon)}
           <DropdownMenu.Trigger>
             {#snippet child({ props: triggerProps })}
               <Button.Root
