@@ -16,13 +16,13 @@ jobs:
       checks: write
       pull-requests: write
     steps:
-      - uses: profiidev/gluon@d715c4a8bd804db764307ad041e73c1c60ec7382 # v0
+      - uses: profiidev/gluon@8b1f9f7999880d9ce827944899f971d2a9d781ba # v0
         id: app-token
         with:
           url: https://gluon.profidev.io
           profile: publish
 
-      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           run-id: ${{ github.event.workflow_run.id }}
           github-token: ${{ github.token }}
@@ -43,7 +43,7 @@ jobs:
             '{pull_request: $pr, repository: $ev[0].repository}' > event.json
 
       - name: Publish Test Results
-        uses: EnricoMi/publish-unit-test-result-action@d0a4676d0e0b938bc201470d88276b7c74c712b3 # v2
+        uses: EnricoMi/publish-unit-test-result-action@da5b7be67623cd59bbbd1a0ce4f022050a55605f # v2
         with:
           github_token: ${{ steps.app-token.outputs.token }}
           commit: ${{ github.event.workflow_run.head_sha }}
