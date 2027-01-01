@@ -259,13 +259,13 @@
   <Card.Root class="mx-auto w-full max-w-sm">
     <Card.Header>
       <Card.Title class="text-2xl">Login</Card.Title>
-      <Card.Description
-        >{qrCode
+      <Card.Description>
+        {qrCode
           ? 'Scan the QR code with your Positron app, or open the app on this device'
           : totp
             ? 'Enter the 6-digit code from your authenticator app to continue'
-            : 'Enter your login details below to login'}</Card.Description
-      >
+            : 'Enter your login details below to login'}
+      </Card.Description>
     </Card.Header>
     <Card.Content>
       {#if !qrCode}
@@ -311,8 +311,9 @@
         {/if}
         <FieldSeparator
           class="*:data-[slot=field-separator-content]:bg-card my-4"
-          >Or continue with</FieldSeparator
         >
+          Or continue with
+        </FieldSeparator>
         <Button
           class="w-full cursor-pointer"
           onclick={passkeyLogin}
@@ -326,8 +327,8 @@
           {:else}
             <KeyRound />
           {/if}
-          {passkeyError ? 'Retry Passkey' : 'Passkey'}</Button
-        >
+          {passkeyError ? 'Retry Passkey' : 'Passkey'}
+        </Button>
         <Button
           class="mt-4 w-full cursor-pointer"
           onclick={appLogin}
@@ -341,8 +342,8 @@
           {:else}
             <Smartphone />
           {/if}
-          {appError ? 'Retry App Login' : 'App Login'}</Button
-        >
+          {appError ? 'Retry App Login' : 'App Login'}
+        </Button>
       {:else}
         <img src={qrCode} alt="QR Code" class="w-full" />
         <Button

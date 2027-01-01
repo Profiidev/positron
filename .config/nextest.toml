@@ -9,5 +9,5 @@ path = "junit-app-backend.xml"
 k3s = { max-threads = 2 }
 
 [[profile.default.overrides]]
-filter = 'test(/^k8s_/)'
+filter = "test(/^k8s_/)"
 test-group = "k3s"

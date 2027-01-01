@@ -81,7 +81,8 @@
             <div>
               <p class="text-muted-foreground">by {info.user.name}</p>
               <p class="text-muted-foreground">
-                on {D.DateTime?.fromISO(info.date.toString()).toLocaleString(
+                on
+                {D.DateTime?.fromISO(info.date.toString()).toLocaleString(
                   D.DateTime.DATE_MED,
                   { locale: navigator.language }
                 )}

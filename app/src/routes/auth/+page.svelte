@@ -59,17 +59,15 @@
     </Card.Header>
     <Card.Content class="flex flex-col">
       <div class="mb-2 flex items-center">
-        <p>
-          URL: {setupStatus?.url}
-        </p>
+        <p>URL: {setupStatus?.url}</p>
         <Button
           class="ml-auto cursor-pointer"
           variant="link"
           onclick={resetSetup_}
           disabled={isLoading}
         >
-          Change</Button
-        >
+          Change
+        </Button>
       </div>
       <div class="flex items-center">
         <p>Start the authentication process</p>
@@ -84,8 +82,8 @@
           {:else if status === 'Error'}
             <RotateCcw />
           {/if}
-          Login</Button
-        >
+          Login
+        </Button>
       </div>
     </Card.Content>
   </Card.Root>

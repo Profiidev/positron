@@ -149,9 +149,11 @@
       class="ml-auto cursor-pointer"
       onclick={() => (deleteOpen = true)}
       variant="destructive"
-      disabled={readonly ||
+      disabled={
+        readonly ||
         DEFAULT_SCOPES.includes(scope?.scope ?? '') ||
-        isManaged(managed, scope?.uuid)}
+        isManaged(managed, scope?.uuid)
+      }
     >
       <Trash />
       Delete
@@ -184,18 +186,22 @@
                 key="scope"
                 label="Scope"
                 placeholder="Enter scope"
-                disabled={readonly ||
+                disabled={
+                  readonly ||
                   fields.includes('scope') ||
-                  DEFAULT_SCOPES.includes(scope?.scope ?? '')}
+                  DEFAULT_SCOPES.includes(scope?.scope ?? '')
+                }
               />
               <FormSelect
                 {...props}
                 key="policies"
                 label="Policies"
-                data={policies?.map((policy) => ({
-                  label: policy.name,
-                  value: policy.uuid
-                })) ?? []}
+                data={
+                  policies?.map((policy) => ({
+                    label: policy.name,
+                    value: policy.uuid
+                  })) ?? []
+                }
                 disabled={readonly || fields.includes('policies')}
               />
             </div>
@@ -227,8 +233,8 @@
               {:else}
                 <Save />
               {/if}
-              {isError ? 'Retry' : 'Save Changes'}</Button
-            >
+              {isError ? 'Retry' : 'Save Changes'}
+            </Button>
           </div>
         </div>
       {/snippet}

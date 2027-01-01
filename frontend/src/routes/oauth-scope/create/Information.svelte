@@ -43,10 +43,12 @@
       {...props}
       key="policies"
       label="Policies"
-      data={data.policies?.map((policy) => ({
-        label: policy.name,
-        value: policy.uuid
-      })) ?? []}
+      data={
+        data.policies?.map((policy) => ({
+          label: policy.name,
+          value: policy.uuid
+        })) ?? []
+      }
     />
   {/snippet}
 </BaseForm>

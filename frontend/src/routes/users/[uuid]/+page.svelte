@@ -262,8 +262,8 @@
                   }}
                 >
                   <RotateCcw />
-                  Reset Avatar</Button
-                >
+                  Reset Avatar
+                </Button>
               </div>
               <FormInput
                 {...props}
@@ -331,8 +331,8 @@
                 {:else}
                   <Save />
                 {/if}
-                {isError ? 'Retry' : 'Save Changes'}</Button
-              >
+                {isError ? 'Retry' : 'Save Changes'}
+              </Button>
             </div>
           </div>
         {/snippet}

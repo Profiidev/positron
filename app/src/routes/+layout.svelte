@@ -76,8 +76,9 @@
 
 <div
   id="app-bg"
-  class={'bg-background size-full rounded-2xl' +
-    (IS_DESKTOP ? ' border-2' : '')}
+  class={
+    'bg-background size-full rounded-2xl' + (IS_DESKTOP ? ' border-2' : '')
+  }
 >
   {@render children()}
 </div>

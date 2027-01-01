@@ -34,9 +34,9 @@
   <Card.Root>
     <Card.Header>
       <Card.Title>Logged out of {data.oauthLogout?.name}</Card.Title>
-      <Card.Description
-        >Do you want to got back to {data.oauthLogout?.name} or to Positron?</Card.Description
-      >
+      <Card.Description>
+        Do you want to got back to {data.oauthLogout?.name} or to Positron?
+      </Card.Description>
     </Card.Header>
     <Card.Content class="flex w-100 items-center">
       {#if user}
@@ -55,8 +55,8 @@
     </Card.Content>
     <Card.Footer class="flex flex-col">
       <div class="flex w-full justify-between">
-        <Button variant="outline" onclick={cancel} class="cursor-pointer"
-          >To Positron
+        <Button variant="outline" onclick={cancel} class="cursor-pointer">
+          To Positron
         </Button>
         <Button onclick={back} class="cursor-pointer">Log back in</Button>
       </div>

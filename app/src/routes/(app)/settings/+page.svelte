@@ -54,13 +54,15 @@
       <BaseForm
         schema={settings}
         {onsubmit}
-        initialValue={(appSettings && {
-          horizontal_layout: [appSettings.horizontal_layout],
-          vertical_layout: [appSettings.vertical_layout],
-          width: appSettings.width,
-          height: appSettings.height
-        }) ||
-          undefined}
+        initialValue={
+          (appSettings && {
+            horizontal_layout: [appSettings.horizontal_layout],
+            vertical_layout: [appSettings.vertical_layout],
+            width: appSettings.width,
+            height: appSettings.height
+          }) ||
+          undefined
+        }
         bind:this={form}
       >
         {#snippet children({ props })}

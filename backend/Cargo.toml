@@ -38,7 +38,7 @@ clap = { version = "4.6.10", features = ["derive"] }
 dashmap = "6.2.1"
 dotenvy = "0.15.7"
 entity = { path = "entity" }
-figment = { version = "0.10.19", features = ["env"] }
+figment = { version = "0.11.0", features = ["env"] }
 futures-util = "0.3.34"
 http = "1.5.0"
 image = { version = "0.25.10", default-features = false, features = [
@@ -85,12 +85,12 @@ yrs = { version = "0.28.2", features = ["sync"] }
 test = ["centaurus/test"]
 
 [dev-dependencies]
-tokio = { version = "=1.54.1", features = ["macros", "rt-multi-thread"] }
+tokio = { version = "=1.55.1", features = ["macros", "rt-multi-thread"] }
 tower = { version = "=0.5.3", features = ["util"] }
-reqwest = { version = "=0.13.5", features = ["form", "json"] }
-serde_json = "=1.0.157"
+reqwest = { version = "=0.13.6", features = ["form", "json"] }
+serde_json = "=1.0.158"
 base64 = "=0.23.1"
 rsa = { version = "=0.10.0", features = ["pkcs1v15"] }
-uuid = { version = "=1.29.3", features = ["v4"] }
+uuid = { version = "=1.30.1", features = ["v4"] }
 totp-rs = { version = "=6.0.0", features = ["gen_secret", "otpauth"] }
-testcontainers-modules = { version = "=0.15.0", features = ["k3s", "postgres"] }
+testcontainers-modules = { version = "=0.16.0", features = ["k3s", "postgres"] }

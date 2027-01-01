@@ -157,9 +157,9 @@
         <span class="hidden md:inline">{triggerLabel}</span>
       {:else}
         <Users class="text-muted-foreground mx-1 size-4 md:mr-0 md:ml-2" />
-        <span class="text-muted-foreground hidden md:inline"
-          >{triggerLabel}</span
-        >
+        <span class="text-muted-foreground hidden md:inline">
+          {triggerLabel}
+        </span>
       {/if}
     </Popover.Trigger>
     <Popover.Content class="w-80 gap-0 p-0">
@@ -213,7 +213,7 @@
           <ScrollArea class="mt-1 grow">
             <Command.Empty>No people found</Command.Empty>
             {#each shareableUsers as user (user.id)}
-              {@const share = shareForUser(user.id)}
+              {const share = $derived(shareForUser(user.id))}
               <Command.Item
                 value={user.name}
                 class="gap-2 [&_svg.cn-command-item-indicator]:hidden!"

@@ -51,10 +51,12 @@
       {...props}
       key="scope"
       label="Scopes"
-      data={data.scopes?.map((scopes) => ({
-        label: scopes.name,
-        value: scopes.uuid
-      })) ?? []}
+      data={
+        data.scopes?.map((scopes) => ({
+          label: scopes.name,
+          value: scopes.uuid
+        })) ?? []
+      }
     />
     <FormSwitch
       {...props}

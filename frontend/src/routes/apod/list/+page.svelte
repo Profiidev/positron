@@ -61,7 +61,8 @@
               <p class="mt-1 ml-4">{apod.title}</p>
               <p class="text-muted-foreground ml-4">by {apod.user.name}</p>
               <p class="text-muted-foreground ml-4">
-                on {D.DateTime?.fromISO(apod.date.toString())
+                on
+                {D.DateTime?.fromISO(apod.date.toString())
                   .setLocale('de')
                   .toLocaleString(D.DateTime.DATE_MED, {
                     locale: navigator.language

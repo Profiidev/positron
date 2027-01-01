@@ -75,9 +75,9 @@
   <Card.Root>
     <Card.Header>
       <Card.Title>Log in to {data.oauthOptions.name}</Card.Title>
-      <Card.Description
-        >Do you want to log in with the account below?</Card.Description
-      >
+      <Card.Description>
+        Do you want to log in with the account below?
+      </Card.Description>
     </Card.Header>
     <Card.Content class="flex w-100 items-center">
       {#if user}
@@ -90,8 +90,10 @@
           variant="link"
           onclick={change}
           disabled={isLoading}
-          class="cursor-pointer">Change</Button
+          class="cursor-pointer"
         >
+          Change
+        </Button>
       {:else}
         <Skeleton class="size-14 rounded-full" />
         <div class="ml-2 grid flex-1 space-y-2 text-left text-sm leading-tight">
@@ -106,8 +108,10 @@
           variant="outline"
           onclick={cancel}
           disabled={isLoading}
-          class="cursor-pointer">Cancel</Button
+          class="cursor-pointer"
         >
+          Cancel
+        </Button>
         <Button onclick={confirm} disabled={isLoading} class="cursor-pointer">
           {#if isLoading}
             <LoaderCircle class="mr-2 h-4 w-4 animate-spin" />
