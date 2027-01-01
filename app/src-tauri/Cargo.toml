@@ -62,4 +62,4 @@ clap = { version = "4.6.10", features = ["derive"] }
 tauri-plugin-single-instance = { version = "2", features = ["deep-link"] }
 
 [dev-dependencies]
-http = "=1.5.0"
+http = "=1.6.0"
