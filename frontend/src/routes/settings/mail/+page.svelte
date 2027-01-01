@@ -133,8 +133,9 @@
           label="From Address"
           key="smtp_from_address"
           placeholder="no-reply@example.com"
-          disabled={readonly ||
-            settings?.from_env.includes('smtp_from_address')}
+          disabled={
+            readonly || settings?.from_env.includes('smtp_from_address')
+          }
         />
         <FormInput
           {...props}
@@ -194,8 +195,8 @@
             {:else}
               <Save />
             {/if}
-            {isError ? 'Retry' : 'Save Changes'}</Button
-          >
+            {isError ? 'Retry' : 'Save Changes'}
+          </Button>
         </div>
       </div>
     </div>

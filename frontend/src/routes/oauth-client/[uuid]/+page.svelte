@@ -269,8 +269,8 @@
                 <span class="truncate">{client?.client_id}</span>
               </CopyButton>
               {#if client?.confidential}
-                <Label
-                  >Client Secret
+                <Label>
+                  Client Secret
                   {#if secret}
                     <span class="text-destructive">
                       (Can not be viewed again!)
@@ -327,8 +327,9 @@
                   if (!res.success) return undefined;
                   return val;
                 }}
-                disabled={readonly ||
-                  fields.includes('additional_redirect_uris')}
+                disabled={
+                  readonly || fields.includes('additional_redirect_uris')
+                }
                 placeholder="https://example.com/callback"
               />
               {#if client?.confidential}
@@ -343,32 +344,38 @@
                 {...props}
                 key="scope"
                 label="Scopes"
-                data={scopes?.map((scopes) => ({
-                  label: scopes.name,
-                  value: scopes.uuid
-                })) ?? []}
+                data={
+                  scopes?.map((scopes) => ({
+                    label: scopes.name,
+                    value: scopes.uuid
+                  })) ?? []
+                }
                 disabled={readonly || fields.includes('scope')}
               />
               <FormSelect
                 {...props}
                 key="user_access"
                 label="User Access"
-                data={users?.map((user) => ({
-                  label: user.name,
-                  value: user.id,
-                  disabled: links.includes(user.id)
-                })) || []}
+                data={
+                  users?.map((user) => ({
+                    label: user.name,
+                    value: user.id,
+                    disabled: links.includes(user.id)
+                  })) || []
+                }
                 disabled={readonly}
               />
               <FormSelect
                 {...props}
                 key="group_access"
                 label="Group Access"
-                data={groups?.map((group) => ({
-                  label: group.name,
-                  value: group.uuid,
-                  disabled: links.includes(group.uuid)
-                })) || []}
+                data={
+                  groups?.map((group) => ({
+                    label: group.name,
+                    value: group.uuid,
+                    disabled: links.includes(group.uuid)
+                  })) || []
+                }
                 disabled={readonly}
               />
             </div>
@@ -414,8 +421,8 @@
               {:else}
                 <Save />
               {/if}
-              {isError ? 'Retry' : 'Save Changes'}</Button
-            >
+              {isError ? 'Retry' : 'Save Changes'}
+            </Button>
           </div>
         </div>
       {/snippet}

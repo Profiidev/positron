@@ -122,9 +122,8 @@
                 </div>
                 {#if note.shared_with.length > 0}
                   <Card.Description>
-                    Shared with {note.shared_with
-                      .map((user) => user.name)
-                      .join(', ')}
+                    Shared with
+                    {note.shared_with.map((user) => user.name).join(', ')}
                   </Card.Description>
                 {/if}
               </Card.Header>

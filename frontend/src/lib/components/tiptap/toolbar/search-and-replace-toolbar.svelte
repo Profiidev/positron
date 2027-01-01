@@ -117,9 +117,9 @@
         title={isInvalidRegex ? 'Invalid regular expression' : undefined}
       />
       <span class="text-muted-foreground shrink-0 text-xs tabular-nums">
-        {results.length === 0
-          ? selectedResult
-          : selectedResult + 1}/{results.length}
+        {results.length === 0 ? selectedResult : selectedResult + 1}/{
+          results.length
+        }
       </span>
       <Button.Root
         onclick={selectPrevious}

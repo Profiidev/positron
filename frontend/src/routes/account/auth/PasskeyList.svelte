@@ -240,19 +240,23 @@
           </div>
           <div class="flex space-x-1">
             <p class="text-muted-foreground text-sm">
-              Created on {D.DateTime?.fromISO(
-                passkey.created.toString()
-              ).toLocaleString(D.DateTime.DATE_MED, {
-                locale: navigator.language
-              })}
+              Created on
+              {D.DateTime?.fromISO(passkey.created.toString()).toLocaleString(
+                D.DateTime.DATE_MED,
+                {
+                  locale: navigator.language
+                }
+              )}
             </p>
             <Separator orientation={'vertical'} />
             <p class="text-muted-foreground text-sm">
-              Last used on {D.DateTime?.fromISO(
-                passkey.used.toString()
-              ).toLocaleString(D.DateTime.DATE_MED, {
-                locale: navigator.language
-              })}
+              Last used on
+              {D.DateTime?.fromISO(passkey.used.toString()).toLocaleString(
+                D.DateTime.DATE_MED,
+                {
+                  locale: navigator.language
+                }
+              )}
             </p>
           </div>
         </div>

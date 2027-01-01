@@ -68,9 +68,9 @@
         i
           ? 'relative z-10 shadow-lg'
           : ''}"
-        style:transform={drag?.index === i
-          ? `translateY(${drag.dy}px)`
-          : undefined}
+        style:transform={
+          drag?.index === i ? `translateY(${drag.dy}px)` : undefined
+        }
         role="listitem"
       >
         <div

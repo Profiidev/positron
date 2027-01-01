@@ -28,9 +28,11 @@
           <div
             class="rounded-full"
             style:z-index={index}
-            style:box-shadow={editor.color
-              ? `0 0 0 2px var(--background), 0 0 0 4px ${editor.color}`
-              : undefined}
+            style:box-shadow={
+              editor.color
+                ? `0 0 0 2px var(--background), 0 0 0 4px ${editor.color}`
+                : undefined
+            }
           >
             <UserAvatar
               userId={editor.id}
@@ -63,9 +65,9 @@
               username={editor.name}
               class="size-6"
             />
-            <span class="min-w-0 flex-1 truncate font-medium"
-              >{editor.name}</span
-            >
+            <span class="min-w-0 flex-1 truncate font-medium">
+              {editor.name}
+            </span>
             {#if editor.color}
               <span
                 class="size-2.5 shrink-0 rounded-full"

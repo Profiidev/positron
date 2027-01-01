@@ -152,9 +152,9 @@
       class="ml-auto cursor-pointer"
       onclick={() => (deleteOpen = true)}
       variant="destructive"
-      disabled={readonly ||
-        group?.id === adminGroup ||
-        isManaged(managed, group?.id)}
+      disabled={
+        readonly || group?.id === adminGroup || isManaged(managed, group?.id)
+      }
     >
       <Trash />
       Delete
@@ -186,19 +186,23 @@
                 {...props}
                 key="users"
                 label="Group Members"
-                data={users?.map((user) => ({
-                  label: user.name,
-                  value: user.id,
-                  disabled: links.includes(user.id)
-                })) || []}
+                data={
+                  users?.map((user) => ({
+                    label: user.name,
+                    value: user.id,
+                    disabled: links.includes(user.id)
+                  })) || []
+                }
                 disabled={readonly}
               />
               {#if group?.id !== adminGroup}
                 <Permissions
                   {user}
-                  readonly={readonly ||
+                  readonly={
+                    readonly ||
                     adminGroup === group?.id ||
-                    fields.includes('permissions')}
+                    fields.includes('permissions')
+                  }
                   {...props}
                 />
               {/if}
@@ -231,8 +235,8 @@
               {:else}
                 <Save />
               {/if}
-              {isError ? 'Retry' : 'Save Changes'}</Button
-            >
+              {isError ? 'Retry' : 'Save Changes'}
+            </Button>
           </div>
         </div>
       {/snippet}
